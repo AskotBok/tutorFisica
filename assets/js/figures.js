@@ -465,5 +465,159 @@
     });
   };
 
+  /* ---------- cenas para o treino de diagramas de corpo livre ----------
+     Sem setas de força: a cena mostra só a situação, não a resposta. */
+
+  FIG.cenaMesa = function () {
+    var s = ground(40, 380, 190);
+    s += R(165, 130, 90, 60, "c-accent");
+    return fig(s, {
+      caption: "Bloco sobre uma mesa horizontal.",
+      alt: "Bloco parado sobre uma mesa horizontal"
+    });
+  };
+
+  FIG.cenaRampa = function () {
+    var s = POLY([[40, 205], [330, 205], [330, 38]], "c-muted");
+    s += '<g transform="translate(190,118.5) rotate(-30)">' + R(-38, -46, 76, 46, "c-accent") + "</g>";
+    s += arcPath(40, 205, 62, 0, -30 * Math.PI / 180);
+    s += T(112, 190, "θ = 30º", "c-text");
+    return fig(s, {
+      caption: "Bloco num plano inclinado de 30º.",
+      alt: "Bloco sobre um plano inclinado de 30 graus"
+    });
+  };
+
+  FIG.cenaSuspenso = function () {
+    var s = L(60, 40, 360, 40, "c-muted");
+    for (var x = 70; x < 360; x += 18) s += L(x, 40, x - 9, 50, "fl-thin");
+    s += L(210, 40, 210, 120, "c-muted");
+    s += R(175, 120, 70, 56, "c-accent");
+    return fig(s, {
+      caption: "Bloco suspenso por um fio ideal.",
+      alt: "Bloco pendurado de um teto por um fio"
+    });
+  };
+
+  FIG.cenaLoop = function () {
+    var s = ground(40, 380, 215);
+    s += C(210, 120, 95, "c-muted");
+    s += CFD(210, 25, 13, "c-accent");
+    return fig(s, {
+      caption: "Bola no ponto mais alto de um loop vertical.",
+      alt: "Bola no topo de uma circunferência vertical"
+    });
+  };
+
+  FIG.cenaPendulo = function () {
+    var s = L(60, 40, 360, 40, "c-muted");
+    for (var x = 70; x < 360; x += 18) s += L(x, 40, x - 9, 50, "fl-thin");
+    s += DL(210, 40, 210, 200, "c-muted");
+    s += L(210, 40, 275, 153, "c-muted");
+    s += CFD(275, 153, 13, "c-accent");
+    s += '<ellipse class="fl fl-thin fl-dash c-muted" cx="210" cy="153" rx="65" ry="22"/>';
+    s += arcPath(210, 40, 52, Math.PI / 2, Math.PI / 2 - 30 * Math.PI / 180);
+    s += T(230, 90, "θ", "c-text");
+    return fig(s, {
+      caption: "Pêndulo cónico: a bola descreve um círculo horizontal.",
+      alt: "Bola presa a um fio a girar num círculo horizontal"
+    });
+  };
+
+  FIG.cenaCurva = function () {
+    var s = C(210, 120, 95, "c-muted");
+    s += DL(210, 120, 305, 120, "c-muted");
+    s += T(258, 112, "r", "c-muted");
+    s += '<g transform="translate(305,120) rotate(90)">' + R(-15, -9, 30, 18, "c-accent") + "</g>";
+    s += CFD(210, 120, 3, "c-muted");
+    return fig(s, {
+      caption: "Vista de cima: carro a percorrer uma curva de raio r.",
+      alt: "Carro numa curva circular vista de cima, com o raio assinalado"
+    });
+  };
+
+  FIG.cenaDoisBlocos = function () {
+    var s = ground(40, 380, 190);
+    s += R(110, 142, 64, 48, "c-accent");
+    s += R(238, 142, 64, 48, "c-accent");
+    s += L(174, 166, 238, 166, "c-muted");
+    s += A(302, 166, 362, 166, "c-rose");
+    s += T(372, 171, "F", "c-rose", "start");
+    return fig(s, {
+      caption: "Dois blocos ligados por um fio; a força F é aplicada ao bloco da frente.",
+      alt: "Dois blocos numa mesa ligados por um fio, com força aplicada ao bloco da frente"
+    });
+  };
+
+  /* ---------- gráficos para o treino (sem legenda que revele a resposta) ---------- */
+
+  FIG.grV1 = function () {
+    var X = function (t) { return 70 + t * 40; }, Y = function (v) { return 160 - v * 10; };
+    var s = A(58, 200, 398, 200, "c-muted") + A(70, 200, 70, 40, "c-muted");
+    s += DL(X(0), Y(0), X(8), Y(0), "c-muted");
+    [4, 8].forEach(function (v) { s += TU(X(0) - 10, Y(v) + 4, String(v), "c-muted", "end"); });
+    [0, 2, 4, 6, 8].forEach(function (t) { s += TU(X(t), 218, String(t), "c-muted"); });
+    s += PATH("M" + X(0) + "," + Y(0) + " L" + X(4) + "," + Y(8) + " L" + X(8) + "," + Y(8), "c-accent");
+    s += TU(390, 236, "t (s)", "c-muted", "end");
+    s += TU(80, 52, "v (m/s)", "c-muted", "start");
+    return fig(s, {
+      caption: "Velocidade em função do tempo.",
+      alt: "Gráfico de v em função de t: sobe linearmente até 8 m/s em 4 s e mantém-se"
+    });
+  };
+
+  FIG.grV2 = function () {
+    var X = function (t) { return 70 + t * 40; }, Y = function (v) { return 130 - v * 6; };
+    var s = A(58, 200, 398, 200, "c-muted") + A(70, 200, 70, 40, "c-muted");
+    s += DL(X(0), Y(0), X(8), Y(0), "c-muted");
+    s += DL(X(0), Y(10), X(8), Y(10), "c-muted") + DL(X(0), Y(-10), X(8), Y(-10), "c-muted");
+    s += TU(X(0) - 10, Y(10) + 4, "10", "c-muted", "end");
+    s += TU(X(0) - 10, Y(-10) + 4, "-10", "c-muted", "end");
+    [0, 2, 4, 6, 8].forEach(function (t) { s += TU(X(t), 232, String(t), "c-muted"); });
+    s += PATH("M" + X(0) + "," + Y(0) + " L" + X(2) + "," + Y(10) + " L" + X(4) + "," + Y(0) +
+      " L" + X(6) + "," + Y(-10) + " L" + X(8) + "," + Y(0), "c-accent");
+    s += TU(390, 250, "t (s)", "c-muted", "end");
+    s += TU(80, 52, "v (m/s)", "c-muted", "start");
+    return fig(s, {
+      caption: "Velocidade em função do tempo.",
+      alt: "Gráfico de v em função de t com troços lineares: 0 a 10, 10 a 0, 0 a -10 e -10 a 0"
+    });
+  };
+
+  FIG.grX1 = function () {
+    var X = function (t) { return 80 + t * 70; }, Y = function (x) { return 180 - x * 10; };
+    var d = "M" + X(0) + "," + Y(0);
+    for (var t = 0.1; t <= 4.001; t += 0.1) d += " L" + X(t).toFixed(1) + "," + Y(8 * t - 2 * t * t).toFixed(1);
+    var s = A(64, 190, 392, 190, "c-muted") + A(80, 190, 80, 50, "c-muted");
+    s += PATH(d, "c-accent");
+    [0, 1, 2, 3, 4].forEach(function (k) { s += TU(X(k), 208, String(k), "c-muted"); });
+    s += TU(X(0) - 10, Y(0) + 4, "0", "c-muted", "end");
+    s += TU(X(0) - 10, Y(8) + 4, "8", "c-muted", "end");
+    s += TU(392, 228, "t (s)", "c-muted", "end");
+    s += TU(88, 62, "x (m)", "c-muted", "start");
+    return fig(s, {
+      caption: "Posição em função do tempo.",
+      alt: "Gráfico de x em função de t: parábola com máximo em t igual a 2 segundos"
+    });
+  };
+
+  FIG.grA1 = function () {
+    var X = function (t) { return 70 + t * 45; }, Y = function (a) { return 130 - a * 12; };
+    var s = A(58, 200, 380, 200, "c-muted") + A(70, 200, 70, 40, "c-muted");
+    s += DL(X(0), Y(0), X(6), Y(0), "c-muted");
+    s += TU(X(0) - 10, Y(2) + 4, "2", "c-muted", "end");
+    s += TU(X(0) - 10, Y(-4) + 4, "-4", "c-muted", "end");
+    [0, 3, 6].forEach(function (t) { s += TU(X(t), 218, String(t), "c-muted"); });
+    s += DL(X(3), Y(2), X(3), Y(-4), "c-muted");
+    s += PATH("M" + X(0) + "," + Y(2) + " L" + X(3) + "," + Y(2), "c-accent");
+    s += PATH("M" + X(3) + "," + Y(-4) + " L" + X(6) + "," + Y(-4), "c-accent");
+    s += TU(370, 236, "t (s)", "c-muted", "end");
+    s += TU(80, 52, "a (m/s²)", "c-muted", "start");
+    return fig(s, {
+      caption: "Aceleração em função do tempo.",
+      alt: "Gráfico de a em função de t: 2 m/s2 até 3 s e -4 m/s2 até 6 s"
+    });
+  };
+
   window.FIG = FIG;
 })();

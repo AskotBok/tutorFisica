@@ -188,7 +188,7 @@ resolvidos e exercícios criados a partir dos diapositivos.
 
 ## 4. Plano de implementação por iterações
 
-> **Estado:** iterações 1 a 7 e 9 a 13 concluídas (site funcional, validado com `node verificar.mjs` e verificado no browser).
+> **Estado:** iterações 1 a 7 e 9 a 16 concluídas (site funcional, validado com `node verificar.mjs` e verificado no browser).
 > A iteração 8 fica como trabalho futuro.
 
 Cada iteração termina com um site **funcional e verificável** (não há estados intermédios
@@ -324,6 +324,55 @@ permite nova tentativa; impressão esconde os checkpoints; sem erros de consola.
 **Aceitação:** 113 de 113 exercícios com etiquetas; contagem de etiquetas por capítulo igual aos dados; clicar numa
 etiqueta abre a pesquisa com resultados; impressão esconde as etiquetas; sem erros de consola.
 
+### Iteração 14 — Treino de diagramas de corpo livre (P2, primeira parte)
+
+1. **Rota `#/treino`** com 8 cenários (mesa, mesa com atrito, plano inclinado, suspenso, loop, pêndulo cónico,
+   curva plana, dois blocos): escolher **só** as forças que atuam no corpo indicado.
+2. **Feedback progressivo:** à primeira falha só a contagem (“faltam 2 forças e sobra 1”); à segunda, as opções
+   em falta e a mais ficam assinaladas; ao acertar, aparece a explicação e o cenário conclui-se.
+3. **Cenas SVG próprias sem setas de força** (para não revelar a resposta), desenhadas com as primitivas de
+   `figures.js`.
+4. `verificar.mjs` valida cada cenário (id único, forças válidas, ≥ 2 corretas, ≥ 1 distrator, explicação).
+
+**Aceitação:** 8 cenários e 8 cenas; pontuação “x de 8” atualiza; impressão esconde opções/feedback/explicação;
+telemóvel sem overflow; sem erros de consola.
+
+### Iteração 15 — Treino de leitura de gráficos (P2, concluída)
+
+1. **Separadores na página de treino:** `#/treino` (diagramas de corpo livre) e `#/treino/graficos` (gráficos de
+   movimento), com `aria-current` no separador ativo e título de página próprio.
+2. **8 itens** sobre *v*(*t*), *x*(*t*) e *a*(*t*): declive ↔ aceleração/velocidade, área com sinal ↔ Δ*x*/Δ*v*,
+   deslocamento vs. distância, *v* = 0 no máximo de *x*(*t*), sentido negativo e velocidade a partir de *a*(*t*).
+3. **Feedback imediato por opção:** errada fica a vermelho e permite nova tentativa; certa fica a verde, bloqueia as
+   opções, revela a explicação e soma um ponto ao contador “x de 8”.
+4. **Figuras neutras** desenhadas por código (`FIG.grV1`, `grV2`, `grX1`, `grA1`), sem texto que denuncie a resposta.
+5. `verificar.mjs` valida id único, pergunta, 2–4 opções, índice da resposta, explicação e presença da figura —
+   **8 de 8**.
+6. **Pesquisa insensível a acentos:** a indexação, a consulta, o realce e o filtro do formulário passam por
+   `semAcentos()`, pelo que “grafico”, “velocidade media” ou “forca” encontram o mesmo que as formas acentuadas.
+
+**Aceitação:** separadores a funcionar; 8 gráficos com feedback correto e pontuação a atualizar; impressão esconde
+separadores e opções; telemóvel sem overflow; sem erros de consola.
+
+### Iteração 16 — Diagnóstico por módulo (P2, concluída — fecha o P2)
+
+1. **Rota `#/diagnostico`** com um cartão por módulo (nº de perguntas, capítulos, última pontuação e classificação) e
+   `#/diagnostico/<módulo>` com o teste.
+2. **42 perguntas conceptuais** (4 a 6 por módulo), cada uma ligada ao capítulo onde a matéria está explicada —
+   privilegiam erros típicos (força centrífuga, 3.ª lei, atrito estático, área vs. declive, colisões).
+3. **Sem feedback imediato, de propósito:** o resultado só aparece depois de responder a tudo. Mede, não treina —
+   distinção explícita face aos checkpoints e ao treino.
+4. **Relatório** com pontuação, classificação (*Frágil* / *Em consolidação* / *Sólido*), resposta certa, explicação e
+   ligação ao capítulo de cada pergunta falhada, mais um “próximo passo” com os capítulos a rever.
+5. **Resultado persistente** em `localStorage` (`ff-tutor-diag-v1`): o cartão do módulo e o índice mostram a última
+   pontuação e a data; **Repetir o diagnóstico** recomeça; **Reiniciar progresso** apaga também os diagnósticos.
+6. `verificar.mjs` valida cada módulo (4 a 8 perguntas), opções, índice da resposta, explicação e se o capítulo
+   indicado pertence ao módulo — **42 perguntas em 8 de 8 módulos**.
+
+**Aceitação:** 8 cartões; botão de resultado só ativo com tudo respondido; relatório correto (testado 4/6 e 6/6);
+resultado guardado e visível na hub e no índice; repetição limpa as escolhas; telemóvel sem overflow; impressão
+esconde os botões; sem erros de consola.
+
 ### Iteração 8 (futuro, opcional)
 
 - Modo “treino”: 10 exercícios aleatórios do módulo, com correção automática de resultados
@@ -355,6 +404,9 @@ etiqueta abre a pesquisa com resultados; impressão esconde as etiquetas; sem er
 - [x] Condições de aplicação (quando usar / quando não usar) nas 144 fórmulas.
 - [x] Checkpoints de leitura com feedback imediato em todas as 143 secções.
 - [x] Etiquetas de situação nos 113 exercícios, pesquisáveis por situação.
+- [x] Treino de diagramas de corpo livre com feedback progressivo (8 cenários).
+- [x] Treino de leitura de gráficos com feedback imediato (8 itens).
+- [x] Diagnóstico por módulo com relatório final e resultado guardado (42 perguntas em 8 módulos).
 - [x] Página de Formulário global com filtro (144 fórmulas).
 - [x] Progresso por exercício persistido e barra de progresso por módulo (+ botão de reinício).
 - [x] Tema claro/escuro, layout responsivo, impressão legível.

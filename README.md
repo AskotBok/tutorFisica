@@ -26,11 +26,14 @@ Funcionalidades:
 | Funcionalidade | Onde |
 |---|---|
 | Índice navegável com progresso por módulo | barra lateral / `#/indice` |
-| Pesquisa de capítulos, fórmulas e exercícios | campo no topo (atalho `/`) |
+| Pesquisa de capítulos, fórmulas e exercícios (ignora acentos) | campo no topo (atalho `/`) |
 | Formulário global com filtro | menu **Formulário** |
 | Condições de aplicação em cada fórmula (quando usar e quando **não** usar) | formulário do capítulo e global |
 | Checkpoints de leitura com feedback imediato | fim de cada secção (143) |
 | Etiquetas de situação pesquisáveis (sistema, princípio, conceito) | em cada problema; clicar abre a pesquisa |
+| Treino de diagramas de corpo livre (8 cenários, feedback progressivo) | menu **Treino** (`#/treino`) |
+| Treino de leitura de gráficos (8 gráficos, opções com feedback imediato) | menu **Treino** (`#/treino/graficos`) |
+| Diagnóstico por módulo (42 perguntas conceptuais, resultado no fim) | menu **Diagnóstico** (`#/diagnostico`) |
 | Duas dicas por exercício (geradas do formulário do capítulo; podem ser escritas à mão) | botões **Dica 1 / Dica 2** |
 | Verificação numérica da resposta (tolerância ≈ 2 %) | campo **Verifica a tua resposta** |
 | Autoavaliação *acertei / quase / errei* + fase de bloqueio (guardada no browser) | barra inferior de cada problema |
@@ -75,6 +78,9 @@ tutor/
 │     ├─ data/condicoes.js        ← condições de aplicação de cada fórmula
 │     ├─ data/checkpoints.js      ← perguntas de verificação por secção
 │     ├─ data/tags.js             ← etiquetas de situação dos exercícios
+│     ├─ data/treino.js           ← cenários do treino de diagramas de corpo livre
+│     ├─ data/graficos.js         ← itens do treino de leitura de gráficos
+│     ├─ data/diagnostico.js      ← perguntas do diagnóstico por módulo
 │     └─ app.js                   ← router, render, progresso, busca, tema
 ├─ IMPLEMENTACAO.md               ← análise e plano por iterações
 └─ fontes/                        ← PDFs originais (não são usados em runtime)
@@ -197,6 +203,60 @@ As etiquetas aparecem sob o enunciado como etiquetas clicáveis — clicar preen
 etiqueta — e entram no índice de pesquisa, pelo que “plano inclinado com atrito” encontra os problemas
 mesmo sem saber o capítulo.
 
+### Treino de diagramas de corpo livre
+
+A página **Treino** (`#/treino`) tem dois separadores: *Diagramas de corpo livre* (`#/treino`) e *Gráficos de
+movimento* (`#/treino/graficos`).
+
+**Diagramas de corpo livre** — 8 cenários (mesa, mesa com atrito, plano inclinado, bloco suspenso,
+loop, pêndulo cónico, curva plana e dois blocos). Em cada um escolhes **só** as forças que atuam no corpo
+indicado:
+
+- ao errar, recebes apenas a contagem (“faltam 2 forças e sobra 1”), para pensares de novo;
+- à segunda tentativa, as opções em falta e a mais ficam assinaladas;
+- ao acertar, aparece a explicação e o cenário fica concluído.
+
+Os cenários estão em [`assets/js/data/treino.js`](./assets/js/data/treino.js); as cenas (SVG **sem** setas de
+força, para não dar a resposta) estão em [`assets/js/figures.js`](./assets/js/figures.js) (`FIG.cenaMesa`,
+`FIG.cenaRampa`, `FIG.cenaSuspenso`, `FIG.cenaLoop`, `FIG.cenaPendulo`, `FIG.cenaCurva`, `FIG.cenaDoisBlocos`).
+
+**Gráficos de movimento** — 8 itens sobre os gráficos *v*(*t*), *x*(*t*) e *a*(*t*): declive como aceleração ou
+velocidade, área com sinal como Δ*x* ou Δ*v*, deslocamento vs. distância, instante em que *v* = 0 no máximo de
+*x*(*t*) e sentido negativo do movimento. Cada item tem 2–4 opções; ao escolher, o feedback é imediato:
+
+- opção errada: fica marcada a vermelho com “Ainda não. Relê o gráfico e tenta outra vez.” (as restantes continuam
+  disponíveis);
+- opção certa: fica a verde, bloqueia as opções, mostra a explicação e soma um ponto ao contador “x de 8”.
+
+Os itens estão em [`assets/js/data/graficos.js`](./assets/js/data/graficos.js) e as figuras neutras (eixos e linhas,
+sem legendas de resposta) em [`assets/js/figures.js`](./assets/js/figures.js) (`FIG.grV1`, `FIG.grV2`, `FIG.grX1`,
+`FIG.grA1`). Para acrescentar um item: `{ id, q, figura: FIG.x, opts: [...], a: índiceCorreto, fb: "explicação" }` —
+`verificar.mjs` confirma que o índice aponta para uma opção existente.
+
+### Diagnóstico por módulo
+
+O menu **Diagnóstico** (`#/diagnostico`) tem um teste curto por módulo — 42 perguntas conceptuais no total, 4 a 6 por
+módulo, cada uma ligada ao capítulo onde a matéria é explicada.
+
+O funcionamento é **deliberadamente diferente** dos checkpoints e do treino:
+
+| | Checkpoint / treino | Diagnóstico |
+|---|---|---|
+| Feedback | imediato, por tentativa | só no fim, pergunta a pergunta |
+| Objetivo | aprender e corrigir | medir o que está consolidado |
+| Efeito | fica no progresso dos exercícios | guardado à parte, não conta para o progresso |
+
+Ao escolher uma opção, nada é revelado; o botão **Ver resultado** só ativa quando todas as perguntas têm resposta. O
+relatório mostra a pontuação, uma classificação (*Frágil* abaixo de 60 %, *Em consolidação* até 90 %, *Sólido* acima),
+a resposta certa e a explicação de cada pergunta, e um **próximo passo** com ligações aos capítulos a rever. O
+resultado fica guardado no browser (chave `ff-tutor-diag-v1`), pelo que a página inicial do diagnóstico mostra a
+última pontuação e há quantos dias foi. **Repetir o diagnóstico** recomeça do zero.
+
+As perguntas estão em [`assets/js/data/diagnostico.js`](./assets/js/data/diagnostico.js), na forma
+`window.DIAGNOSTICO.m4 = [{ q, opts, a, cap, fb }, …]` — `cap` é o capítulo a que a pergunta se refere e `a` é o
+índice da opção correta. `verificar.mjs` confirma módulos, número de opções, índice da resposta, explicação e se o
+capítulo indicado pertence mesmo àquele módulo.
+
 ### 2. Notação matemática
 
 Não há MathJax/KaTeX: as fórmulas são HTML + CSS, para funcionar offline.
@@ -220,6 +280,10 @@ window.CURSO.push({ id: "m8", numero: "8", titulo: "…", subtitulo: "…", icon
 ```
 
 e acrescenta a linha `<script src="assets/js/data/modulo8-….js"></script>` em `index.html`, **antes** de `app.js`.
+
+Depois há que preencher os ficheiros de dados auxiliares, porque `verificar.mjs` os exige: condições de aplicação
+(`condicoes.js`), checkpoints por secção (`checkpoints.js`), etiquetas dos exercícios (`tags.js`) e as perguntas do
+diagnóstico do módulo (`diagnostico.js`).
 
 ### 4. Figuras
 

@@ -6,6 +6,7 @@
   "use strict";
 
   var STORE_KEY = "ff-tutor-progress-v1";
+  var DIAG_KEY = "ff-tutor-diag-v1";
   var THEME_KEY = "ff-tutor-theme";
 
   // revisão espaçada: 1 dia (errei) · 3 dias (quase) · 3/7/21/60 (acertos consecutivos)
@@ -21,6 +22,9 @@
   var CONDICOES = window.CONDICOES || {};
   var CHECKPOINTS = window.CHECKPOINTS || {};
   var TAGS = window.TAGS || {};
+  var TREINO = window.TREINO || [];
+  var GRAFICOS = window.GRAFICOS || [];
+  var DIAG = window.DIAGNOSTICO || {};
 
   var flat = [];
   CURSO.forEach(function (mod) {
@@ -188,9 +192,12 @@
   function qs(sel, root) { return (root || document).querySelector(sel); }
   function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
+  function semAcentos(s) {
+    return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
   function slug(s) {
-    return String(s).toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    return semAcentos(s)
       .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   }
 
@@ -448,6 +455,12 @@
         '<p><strong>Revisão de hoje:</strong> ' + due.length +
         (due.length === 1 ? " problema está" : " problemas estão") + ' a vencer. ' +
         '<a href="#/revisao">Abrir a revisão espaçada →</a></p></div></div>' : "") +
+
+      '<div class="callout tip"><span class="ci" aria-hidden="true">◎</span><div>' +
+      '<p><strong>Diagnóstico por módulo:</strong> ' + (Object.keys(diagRes).length
+        ? Object.keys(diagRes).length + " de " + Object.keys(DIAG).length + " módulos já avaliados."
+        : "cinco minutos de perguntas conceptuais mostram-te onde começar.") +
+      ' <a href="#/diagnostico">Ver o diagnóstico →</a></p></div></div>' +
 
       '<h2>Índice do curso</h2>' + cards +
       '<p style="margin-top:22px;color:var(--muted);font-size:13px">' +
@@ -711,6 +724,360 @@
   }
 
   /* ---------------------------------------------------------
+     Vista: treino de diagramas de corpo livre
+     --------------------------------------------------------- */
+
+  function trainerHtml(item, n) {
+    var opts = item.forcas.map(function (f, i) {
+      return '<label class="tr-opt"><input type="checkbox" value="' + i + '"> <span>' + f.f + '</span></label>';
+    }).join("");
+    return '<article class="trainer" data-id="' + esc(item.id) + '">' +
+      '<div class="trainer-head"><span class="trainer-tag">Cenário ' + n + '</span><h2>' + item.titulo + '</h2></div>' +
+      '<p class="trainer-q">Que forças atuam sobre <strong>' + item.corpo + '</strong>?</p>' +
+      '<p class="trainer-en">' + item.enunciado + '</p>' +
+      (item.figura || "") +
+      '<div class="trainer-opts" role="group" aria-label="Forças possíveis">' + opts + '</div>' +
+      '<div class="trainer-foot"><button type="button" class="btn btn-primary js-tr-check">Verificar</button>' +
+      '<span class="tr-fb" aria-live="polite"></span></div>' +
+      '<div class="trainer-exp" hidden><b>Porquê</b> ' + item.fb + '</div>' +
+      '</article>';
+  }
+
+  function viewTreino(tab) {
+    var isGraf = tab === "graficos";
+    var tabs = '<div class="tabs">' +
+      '<a class="tab' + (isGraf ? "" : " is-active") + '" href="#/treino"' +
+      (isGraf ? "" : ' aria-current="page"') + '>Diagramas de corpo livre</a>' +
+      '<a class="tab' + (isGraf ? " is-active" : "") + '" href="#/treino/graficos"' +
+      (isGraf ? ' aria-current="page"' : "") + '>Gráficos de movimento</a>' +
+      '</div>';
+
+    if (isGraf) {
+      var gitems = GRAFICOS.map(function (it, i) { return grafHtml(it, i + 1); }).join("");
+      return '<div class="page-eyebrow">Treino</div>' +
+        '<h1>Leitura de gráficos</h1>' +
+        '<p class="lead">Declive, área e curvatura: em cada gráfico, responde a uma pergunta. ' +
+        'Escolhe a opção e recebes feedback imediato.</p>' +
+        tabs +
+        '<div class="callout tip"><span class="ci" aria-hidden="true">📈</span><div><p><strong>Lembra-te:</strong> ' +
+        'em <i>v</i>(<i>t</i>) o declive dá a aceleração e a área com sinal dá Δ<i>x</i>; ' +
+        'em <i>x</i>(<i>t</i>) o declive dá a velocidade; em <i>a</i>(<i>t</i>) a área dá Δ<i>v</i>.</p></div></div>' +
+        '<div class="trainer-score"><span id="gr-ok">0</span> de ' + GRAFICOS.length + ' corretos</div>' +
+        '<div id="gr-lista">' + gitems + '</div>';
+    }
+
+    var items = TREINO.map(function (it, i) { return trainerHtml(it, i + 1); }).join("");
+    return '<div class="page-eyebrow">Treino</div>' +
+      '<h1>Diagramas de corpo livre</h1>' +
+      '<p class="lead">Em cada cenário escolhe <strong>só</strong> as forças que atuam no corpo indicado. ' +
+      'O objetivo é não inventar forças (centrípeta, «força do movimento», centrífuga) e não esquecer nenhuma.</p>' +
+      tabs +
+      '<div class="callout tip"><span class="ci" aria-hidden="true">✎</span><div><p><strong>Método:</strong> isola o corpo, ' +
+      'percorre as interações (Terra, superfícies de contacto, fios) e desenha uma seta por força. ' +
+      'As duas forças de um par ação-reação nunca entram no mesmo diagrama.</p></div></div>' +
+      '<div class="trainer-score"><span id="tr-ok">0</span> de ' + TREINO.length + ' corretos</div>' +
+      '<div id="tr-lista">' + items + '</div>';
+  }
+
+  function grafHtml(item, n) {
+    var opts = item.opts.map(function (o, i) {
+      return '<button type="button" class="gr-opt" data-i="' + i + '">' + o + '</button>';
+    }).join("");
+    return '<article class="trainer graf" data-id="' + esc(item.id) + '">' +
+      '<div class="trainer-head"><span class="trainer-tag">Gráfico ' + n + '</span></div>' +
+      '<p class="trainer-q">' + item.q + '</p>' +
+      (item.figura || "") +
+      '<div class="gr-opts" role="group" aria-label="Opções de resposta">' + opts + '</div>' +
+      '<p class="tr-fb" aria-live="polite"></p>' +
+      '<div class="trainer-exp" hidden><b>Porquê</b> ' + item.fb + '</div>' +
+      '</article>';
+  }
+
+  function wireGraficos() {
+    function updateScore() {
+      var out = el("gr-ok");
+      if (out) out.textContent = qsa(".graf.is-ok").length;
+    }
+    qsa(".graf").forEach(function (card) {
+      var item = null;
+      for (var k = 0; k < GRAFICOS.length; k++) if (GRAFICOS[k].id === card.getAttribute("data-id")) item = GRAFICOS[k];
+      if (!item) return;
+      var fb = qs(".tr-fb", card);
+      qsa(".gr-opt", card).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          if (Number(btn.getAttribute("data-i")) === item.a) {
+            btn.classList.add("is-right");
+            fb.textContent = "✓ Correto.";
+            fb.className = "tr-fb ok";
+            qsa(".gr-opt", card).forEach(function (b) {
+              b.disabled = true;
+              b.classList.remove("is-wrong");
+            });
+            qs(".trainer-exp", card).hidden = false;
+            card.classList.add("is-ok");
+            updateScore();
+          } else {
+            btn.classList.add("is-wrong");
+            fb.textContent = "Ainda não. Relê o gráfico e tenta outra vez.";
+            fb.className = "tr-fb no";
+          }
+        });
+      });
+    });
+  }
+
+  function wireTreino() {
+    function updateScore() {
+      var out = el("tr-ok");
+      if (out) out.textContent = qsa(".trainer.is-ok").length;
+    }
+
+    qsa(".trainer").forEach(function (card) {
+      var item = null;
+      for (var k = 0; k < TREINO.length; k++) if (TREINO[k].id === card.getAttribute("data-id")) item = TREINO[k];
+      if (!item) return;
+      var btn = qs(".js-tr-check", card);
+
+      btn.addEventListener("click", function () {
+        var picks = qsa(".tr-opt input", card);
+        var missing = 0, extra = 0;
+        picks.forEach(function (inp, i) {
+          var want = !!item.forcas[i].ok, has = inp.checked;
+          inp.parentNode.classList.remove("is-miss", "is-extra");
+          if (want && !has) missing++;
+          if (!want && has) extra++;
+        });
+        var tries = Number(card.getAttribute("data-tries") || 0) + 1;
+        card.setAttribute("data-tries", tries);
+
+        var fb = qs(".tr-fb", card);
+        if (!missing && !extra) {
+          fb.textContent = "✓ Diagrama correto.";
+          fb.className = "tr-fb ok";
+          card.classList.add("is-ok");
+          picks.forEach(function (inp) {
+            inp.disabled = true;
+            inp.parentNode.classList.remove("is-miss", "is-extra");
+          });
+          qs(".trainer-exp", card).hidden = false;
+          btn.disabled = true;
+        } else {
+          var parts = [];
+          if (missing) parts.push("faltam " + missing + (missing === 1 ? " força" : " forças"));
+          if (extra) parts.push("sobram " + extra + (extra === 1 ? " força" : " forças"));
+          var txt = parts.join(" e ") + ". Revê e tenta outra vez.";
+          fb.textContent = txt.charAt(0).toUpperCase() + txt.slice(1);
+          fb.className = "tr-fb no";
+          if (tries >= 2) {
+            picks.forEach(function (inp, i) {
+              var want = !!item.forcas[i].ok;
+              inp.parentNode.classList.toggle("is-miss", want && !inp.checked);
+              inp.parentNode.classList.toggle("is-extra", !want && inp.checked);
+            });
+          }
+        }
+        updateScore();
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------
+     Vista: diagnóstico por módulo
+     --------------------------------------------------------- */
+
+  var diagRes = loadDiag();
+  var diagRun = null;
+
+  function loadDiag() {
+    try {
+      var raw = localStorage.getItem(DIAG_KEY);
+      var d = raw ? JSON.parse(raw) : {};
+      return d && typeof d === "object" ? d : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveDiag() {
+    try { localStorage.setItem(DIAG_KEY, JSON.stringify(diagRes)); } catch (e) { /* modo privado */ }
+  }
+
+  function diagLevel(p, t) {
+    var r = t ? p / t : 0;
+    if (r >= 0.9) return { cls: "is-ok", txt: "Sólido" };
+    if (r >= 0.6) return { cls: "is-mid", txt: "Em consolidação" };
+    return { cls: "is-low", txt: "Frágil" };
+  }
+
+  function daysAgo(ts) {
+    var d = Math.round((startOfDay(Date.now()) - startOfDay(ts)) / DIA_MS);
+    if (!d) return "hoje";
+    if (d === 1) return "ontem";
+    return "há " + d + " dias";
+  }
+
+  function diagCapLink(capId) {
+    var e = byId[capId];
+    if (!e) return "";
+    return '<a href="#/capitulo/' + capId + '">' + esc(e.cap.numero + " — " + e.cap.titulo) + '</a>';
+  }
+
+  function viewDiagnostico(modId) {
+    if (modId) return diagProva(modId);
+
+    var feitos = 0;
+    var cards = CURSO.filter(function (mod) { return (DIAG[mod.id] || []).length; }).map(function (mod) {
+      var qs = DIAG[mod.id] || [];
+      var res = diagRes[mod.id];
+      if (res) feitos++;
+      var badge = res
+        ? '<span class="diag-badge ' + diagLevel(res.p, res.t).cls + '">' + res.p + "/" + res.t + " · " +
+          diagLevel(res.p, res.t).txt + "</span>"
+        : '<span class="diag-badge">Por fazer</span>';
+      return '<a class="diag-card" href="#/diagnostico/' + mod.id + '">' +
+        '<span class="diag-mod">Módulo ' + esc(mod.numero) + '</span>' +
+        '<strong>' + esc(mod.titulo) + '</strong>' +
+        '<span class="diag-meta">' + qs.length + " perguntas · " + (mod.capitulos || []).length + ' capítulos</span>' +
+        badge +
+        (res ? '<span class="diag-when">Última vez ' + daysAgo(res.ts) + '</span>' : "") +
+        '</a>';
+    }).join("");
+
+    return '<div class="page-eyebrow">Diagnóstico</div>' +
+      '<h1>Onde estou em cada módulo</h1>' +
+      '<p class="lead">Um teste curto por módulo para descobrires o que já dominas e o que ainda está frágil. ' +
+      'Responde <strong>sem consultar</strong> e vê o resultado só no fim.</p>' +
+      '<div class="callout tip"><span class="ci" aria-hidden="true">◎</span><div>' +
+      '<p><strong>Diagnóstico ≠ treino.</strong> Aqui não há feedback imediato, de propósito: serve para medir, ' +
+      'não para praticar. Depois de veres o resultado, vais aos capítulos indicados e voltas a tentar daqui a alguns dias. ' +
+      'O resultado guarda-se neste browser e não conta para o progresso dos exercícios.</p></div></div>' +
+      '<div class="diag-summary">' + feitos + " de " + Object.keys(DIAG).length + ' módulos diagnosticados</div>' +
+      '<div class="diag-grid">' + cards + '</div>';
+  }
+
+  function diagProva(modId) {
+    var mod = null;
+    CURSO.forEach(function (m) { if (m.id === modId) mod = m; });
+    var qs = DIAG[modId] || [];
+    if (!mod || !qs.length) {
+      return '<div class="callout key"><span class="ci" aria-hidden="true">⚠</span><div><p>' +
+        'Módulo sem diagnóstico disponível. <a href="#/diagnostico">Ver todos os diagnósticos</a>.</p></div></div>';
+    }
+    if (!diagRun || diagRun.modId !== modId) {
+      diagRun = { modId: modId, picked: qs.map(function () { return null; }), submitted: false };
+    }
+
+    var head = '<div class="page-eyebrow">Diagnóstico · Módulo ' + esc(mod.numero) + '</div>' +
+      '<h1>' + esc(mod.titulo) + '</h1>';
+
+    if (diagRun.submitted) return diagReporte(mod, qs);
+
+    var itens = qs.map(function (q, i) {
+      var opts = q.opts.map(function (o, k) {
+        var id = "dg-" + i + "-" + k;
+        return '<label class="diag-opt" for="' + id + '">' +
+          '<input type="radio" id="' + id + '" name="dg-' + i + '" data-i="' + i + '" value="' + k + '">' +
+          '<span>' + o + '</span></label>';
+      }).join("");
+      return '<div class="diag-item" data-i="' + i + '">' +
+        '<p class="diag-q"><span class="diag-n">' + (i + 1) + '</span>' + q.q + '</p>' +
+        '<div class="diag-opts" role="radiogroup" aria-label="Pergunta ' + (i + 1) + '">' + opts + '</div>' +
+        '</div>';
+    }).join("");
+
+    return head +
+      '<p class="lead">' + qs.length + ' perguntas conceptuais, sem consultar o formulário. ' +
+      'Responde a todas e só depois vês o resultado.</p>' +
+      '<form id="diag-form" novalidate>' + itens +
+      '<div class="diag-foot"><span id="diag-count" aria-live="polite"></span>' +
+      '<button type="submit" id="diag-submit" class="btn-primary" disabled>Ver resultado</button></div>' +
+      '</form>' +
+      '<p class="diag-back"><a href="#/diagnostico">← Todos os diagnósticos</a></p>';
+  }
+
+  function diagReporte(mod, qs) {
+    var p = 0;
+    qs.forEach(function (q, i) { if (diagRun.picked[i] === q.a) p++; });
+    var lvl = diagLevel(p, qs.length);
+    var fracos = [];
+
+    var itens = qs.map(function (q, i) {
+      var picked = diagRun.picked[i];
+      var ok = picked === q.a;
+      if (!ok && fracos.indexOf(q.cap) === -1) fracos.push(q.cap);
+      return '<li class="diag-item ' + (ok ? "is-ok" : "is-no") + '">' +
+        '<p class="diag-q"><span class="diag-n">' + (i + 1) + '</span>' + q.q + '</p>' +
+        (ok
+          ? '<p class="diag-ans">✓ <strong>A tua resposta:</strong> ' + q.opts[q.a] + '</p>'
+          : '<p class="diag-ans">✗ <strong>A tua resposta:</strong> ' + (picked === null ? "—" : q.opts[picked]) + '</p>' +
+            '<p class="diag-ans is-right"><strong>Certa:</strong> ' + q.opts[q.a] + '</p>') +
+        '<p class="diag-fb">' + q.fb + '</p>' +
+        (ok ? "" : '<p class="diag-link">Rever: ' + diagCapLink(q.cap) + '</p>') +
+        '</li>';
+    }).join("");
+
+    var conselho = fracos.length
+      ? '<div class="callout tip"><span class="ci" aria-hidden="true">→</span><div><p><strong>Próximo passo:</strong> ' +
+        'revê ' + (fracos.length === 1 ? "o capítulo" : "os capítulos") + " " +
+        fracos.map(diagCapLink).join(", ") + ', com atenção aos checkpoints. ' +
+        'Quando te sentires seguro, volta aqui e repete o diagnóstico — o objetivo é ver o número subir.</p></div></div>'
+      : '<div class="callout key"><span class="ci" aria-hidden="true">✓</span><div><p><strong>Módulo sólido.</strong> ' +
+        'Acertaste em tudo. Passa ao módulo seguinte ou resolve os problemas do capítulo para consolidar.</p></div></div>';
+
+    return '<div class="page-eyebrow">Diagnóstico · Módulo ' + esc(mod.numero) + '</div>' +
+      '<h1>' + esc(mod.titulo) + '</h1>' +
+      '<div class="diag-score ' + lvl.cls + '"><b>' + p + "/" + qs.length + '</b><span>' + lvl.txt + '</span></div>' +
+      conselho +
+      '<h2>Pergunta a pergunta</h2>' +
+      '<ol class="diag-list">' + itens + '</ol>' +
+      '<div class="diag-foot"><button type="button" id="diag-repetir" class="btn-primary">Repetir o diagnóstico</button>' +
+      '<a class="linklike" href="#/diagnostico">Voltar aos diagnósticos</a></div>';
+  }
+
+  function wireDiagnostico() {
+    function refreshCount() {
+      if (!diagRun) return;
+      var n = diagRun.picked.filter(function (v) { return v !== null; }).length;
+      var out = el("diag-count"), btn = el("diag-submit");
+      if (out) out.textContent = n + " de " + diagRun.picked.length + " respondidas";
+      if (btn) btn.disabled = n < diagRun.picked.length;
+    }
+
+    qsa("input[name^='dg-']").forEach(function (inp) {
+      inp.addEventListener("change", function () {
+        if (!diagRun) return;
+        diagRun.picked[Number(inp.getAttribute("data-i"))] = Number(inp.value);
+        refreshCount();
+      });
+    });
+    refreshCount();
+
+    var form = el("diag-form");
+    if (form) {
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        if (!diagRun || diagRun.picked.indexOf(null) !== -1) return;
+        var qs = DIAG[diagRun.modId] || [];
+        var p = 0;
+        qs.forEach(function (q, i) { if (diagRun.picked[i] === q.a) p++; });
+        diagRun.submitted = true;
+        diagRes[diagRun.modId] = { p: p, t: qs.length, ts: Date.now() };
+        saveDiag();
+        render();
+        window.scrollTo(0, 0);
+      });
+    }
+
+    var rep = el("diag-repetir");
+    if (rep) {
+      rep.addEventListener("click", function () {
+        diagRun = null;
+        render();
+        window.scrollTo(0, 0);
+      });
+    }
+  }
+
+  /* ---------------------------------------------------------
      Vista: formulário global
      --------------------------------------------------------- */
 
@@ -725,8 +1092,8 @@
       if (!rows.length) return "";
       var body = rows.map(function (r) {
         return '<div class="formula-row" data-search="' +
-          esc((r.f.nome + " " + stripHtml(r.f.expr) + " " + stripHtml(r.f.onde || "") + " " +
-            r.quando + " " + r.cap.titulo).toLowerCase()) + '">' +
+          esc(semAcentos(r.f.nome + " " + stripHtml(r.f.expr) + " " + stripHtml(r.f.onde || "") + " " +
+            r.quando + " " + r.cap.titulo)) + '">' +
           '<div><div class="f-name">' + r.f.nome + '</div>' +
           '<div class="f-if">' + (r.f.onde || "") +
           ' — <a href="#/capitulo/' + r.cap.id + '">' + esc(r.cap.numero + " " + r.cap.titulo) + '</a></div>' +
@@ -761,7 +1128,7 @@
     body.appendChild(empty);
 
     function apply() {
-      var q = input.value.trim().toLowerCase();
+      var q = semAcentos(input.value.trim());
       var visible = 0;
       rows.forEach(function (r) {
         var hit = !q || (r.getAttribute("data-search") || "").indexOf(q) !== -1;
@@ -793,7 +1160,7 @@
         kind: "Capítulo",
         title: cap.numero + " — " + cap.titulo,
         sub: e.mod.titulo,
-        text: (cap.titulo + " " + cap.resumo + " " + text).toLowerCase(),
+        text: semAcentos(cap.titulo + " " + cap.resumo + " " + text),
         href: "#/capitulo/" + cap.id
       });
       (cap.exercicios || []).forEach(function (ex, i) {
@@ -802,7 +1169,7 @@
           kind: "Exercício",
           title: cap.numero + " · " + stripHtml(ex.enunciado).slice(0, 90).trim() + "…",
           sub: "Problema " + (i + 1) + " — " + cap.titulo,
-          text: (stripHtml(ex.enunciado) + " " + stripHtml(ex.solucao) + " " + tags.join(" ")).toLowerCase(),
+          text: semAcentos(stripHtml(ex.enunciado) + " " + stripHtml(ex.solucao) + " " + tags.join(" ")),
           href: "#/capitulo/" + cap.id + "/ex-" + cap.id + "-" + i
         });
       });
@@ -811,8 +1178,8 @@
           kind: "Fórmula",
           title: f.nome,
           sub: stripHtml(f.expr) + " — " + cap.titulo,
-          text: (f.nome + " " + stripHtml(f.expr) + " " + stripHtml(f.onde || "") + " " +
-            (CONDICOES[cap.id + "::" + i] || "")).toLowerCase(),
+          text: semAcentos(f.nome + " " + stripHtml(f.expr) + " " + stripHtml(f.onde || "") + " " +
+            (CONDICOES[cap.id + "::" + i] || "")),
           href: "#/formulario"
         });
       });
@@ -821,10 +1188,18 @@
 
   function highlightText(text, q) {
     if (!q) return esc(text);
-    var idx = text.toLowerCase().indexOf(q.toLowerCase());
+    var qn = semAcentos(q);
+    var norm = "", map = [];
+    for (var i = 0; i < text.length; i++) {
+      var c = semAcentos(text.charAt(i));
+      for (var k = 0; k < c.length; k++) { norm += c.charAt(k); map.push(i); }
+    }
+    var idx = norm.indexOf(qn);
     if (idx === -1) return esc(text);
-    return esc(text.slice(0, idx)) + "<mark>" + esc(text.slice(idx, idx + q.length)) +
-      "</mark>" + esc(text.slice(idx + q.length));
+    var start = map[idx];
+    var end = idx + qn.length - 1 < map.length ? map[idx + qn.length - 1] + 1 : text.length;
+    return esc(text.slice(0, start)) + "<mark>" + esc(text.slice(start, end)) +
+      "</mark>" + esc(text.slice(end));
   }
 
   function wireSearch() {
@@ -838,7 +1213,7 @@
     function run() {
       var q = input.value.trim();
       if (q.length < 2) { close(); return; }
-      var hits = searchIndex.filter(function (it) { return it.text.indexOf(q.toLowerCase()) !== -1; });
+      var hits = searchIndex.filter(function (it) { return it.text.indexOf(semAcentos(q)) !== -1; });
       if (!hits.length) {
         box.innerHTML = '<div class="sr-empty">Sem resultados para “' + esc(q) + '”.</div>';
         box.hidden = false;
@@ -900,6 +1275,8 @@
     if (parts[0] === "capitulo" && parts[1]) return { view: "capitulo", id: parts[1], anchor: parts[2] || null };
     if (parts[0] === "formulario") return { view: "formulario" };
     if (parts[0] === "revisao") return { view: "revisao" };
+    if (parts[0] === "treino") return { view: "treino", tab: parts[1] === "graficos" ? "graficos" : "dcl" };
+    if (parts[0] === "diagnostico") return { view: "diagnostico", modId: parts[1] || null };
     return { view: "indice" };
   }
 
@@ -914,7 +1291,9 @@
       var target = a.getAttribute("data-nav");
       var current = (target === "indice" && (r.view === "indice" || r.view === "capitulo")) ||
         (target === "formulario" && r.view === "formulario") ||
-        (target === "revisao" && r.view === "revisao");
+        (target === "revisao" && r.view === "revisao") ||
+        (target === "treino" && r.view === "treino") ||
+        (target === "diagnostico" && r.view === "diagnostico");
       if (current) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
@@ -969,6 +1348,21 @@
       });
       window.scrollTo(0, 0);
       document.title = "Revisão de hoje — Fundamentos de Física";
+    } else if (r.view === "diagnostico") {
+      main.innerHTML = viewDiagnostico(r.modId);
+      lastEntry = null;
+      setActiveNav(null);
+      wireDiagnostico();
+      window.scrollTo(0, 0);
+      document.title = (r.modId ? "Diagnóstico" : "Diagnóstico por módulo") + " — Fundamentos de Física";
+    } else if (r.view === "treino") {
+      main.innerHTML = viewTreino(r.tab);
+      lastEntry = null;
+      setActiveNav(null);
+      if (r.tab === "graficos") wireGraficos();
+      else wireTreino();
+      window.scrollTo(0, 0);
+      document.title = (r.tab === "graficos" ? "Treino de gráficos" : "Treino de diagramas") + " — Fundamentos de Física";
     } else {
       main.innerHTML = viewHome();
       lastEntry = null;
@@ -1130,6 +1524,9 @@
       if (!window.confirm("Apagar todo o progresso guardado neste browser?")) return;
       progress = {};
       saveProgress();
+      diagRes = {};
+      diagRun = null;
+      saveDiag();
       renderNav();
       render();
     });

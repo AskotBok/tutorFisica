@@ -334,6 +334,8 @@ mark { background: var(--amber-soft); color: var(--amber); border-radius: 3px; p
 .sidebar-head .linklike { display: block; }
 #sidebar-due { color: var(--amber); font-weight: 700; }
 #sidebar-due:hover { color: var(--accent); }
+#sidebar-treino { color: var(--accent); font-weight: 700; }
+#sidebar-treino:hover { color: var(--accent-ink); }
 
 .mod-group { margin-bottom: 6px; }
 
@@ -761,6 +763,181 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 30px 0; }
 .cp-fb.no { color: var(--rose); }
 .cp-fb .cp-ok, .cp-fb .cp-no { display: none; }
 .cp-fb.ok .cp-ok, .cp-fb.no .cp-no { display: inline; }
+
+/* Treino de diagramas de corpo livre */
+.trainer-score { font-size: 13px; color: var(--muted); margin: 18px 0 2px; font-variant-numeric: tabular-nums; }
+.trainer-score span { color: var(--green); font-weight: 800; }
+.trainer {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  margin: 14px 0;
+  box-shadow: var(--shadow-sm);
+}
+.trainer.is-ok { border-color: var(--green); }
+.trainer-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 2px; }
+.trainer-tag {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+}
+.trainer-head h2 { margin: 0; font-size: 16px; }
+.trainer-q { margin: 8px 0 2px; font-size: 14px; }
+.trainer-en { margin: 0 0 6px; color: var(--text-soft); font-size: 14px; }
+.trainer .figura { margin: 6px 0 2px; }
+.trainer-opts { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.tr-opt {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.tr-opt input { margin-top: 2px; }
+.tr-opt:hover { border-color: var(--border-strong); }
+.tr-opt.is-miss, .tr-opt.is-extra { border-color: var(--rose); background: var(--rose-soft); }
+.tr-opt.is-miss::after { content: "falta"; }
+.tr-opt.is-extra::after { content: "a mais"; }
+.tr-opt.is-miss::after, .tr-opt.is-extra::after {
+  margin-left: auto;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--rose);
+}
+.trainer-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.tr-fb { font-size: 12.5px; color: var(--muted); }
+.tr-fb.ok { color: var(--green); }
+.tr-fb.no { color: var(--rose); }
+.trainer-exp {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--teal);
+  border-radius: 9px;
+  background: var(--teal-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.trainer-exp b {
+  display: block;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--teal);
+  margin-bottom: 4px;
+}
+
+/* separadores da página de treino */
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 4px; }
+.tab {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font-size: 13.5px; font-weight: 650;
+}
+.tab:hover { border-color: var(--border-strong); color: var(--text); text-decoration: none; }
+.tab.is-active { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* treino de gráficos */
+.gr-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.gr-opt {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font: inherit; font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.gr-opt:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text); }
+.gr-opt.is-right { background: var(--green-soft); border-color: var(--green); color: var(--green); font-weight: 700; }
+.gr-opt.is-wrong { border-color: var(--rose); color: var(--rose); }
+.gr-opt:disabled { cursor: default; opacity: .85; }
+
+/* diagnóstico por módulo */
+.diag-summary { margin: 18px 0 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.diag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.diag-card {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.diag-card:hover { border-color: var(--border-strong); text-decoration: none; }
+.diag-card strong { font-size: 14.5px; line-height: 1.35; }
+.diag-mod { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--teal); }
+.diag-meta, .diag-when { font-size: 12px; color: var(--muted); }
+.diag-badge {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 3px 9px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 700;
+  background: var(--surface-2); color: var(--text-soft);
+}
+.diag-badge.is-ok { background: var(--green-soft); color: var(--green); }
+.diag-badge.is-mid { background: var(--amber-soft); color: var(--amber); }
+.diag-badge.is-low { background: var(--rose-soft); color: var(--rose); }
+
+.diag-item {
+  padding: 14px 16px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+  margin-bottom: 10px;
+}
+.diag-q { display: flex; gap: 9px; font-size: 14px; font-weight: 650; line-height: 1.45; }
+.diag-n {
+  flex: 0 0 auto;
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font-size: 11.5px; font-weight: 800;
+}
+.diag-opts { display: flex; flex-direction: column; gap: 7px; margin: 10px 0 0 31px; }
+.diag-opt {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 9px 12px;
+  border: 1px solid var(--border); border-radius: 9px;
+  background: var(--surface-2);
+  font-size: 13.5px; color: var(--text-soft);
+  cursor: pointer;
+}
+.diag-opt:hover { border-color: var(--border-strong); color: var(--text); }
+.diag-opt input { margin-top: 2px; accent-color: var(--accent); }
+.diag-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+
+.diag-foot {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 13px; color: var(--muted);
+}
+.diag-score {
+  display: inline-flex; align-items: baseline; gap: 10px;
+  margin: 6px 0 14px;
+  padding: 12px 18px;
+  border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface);
+}
+.diag-score b { font-size: 26px; line-height: 1; }
+.diag-score span { font-size: 13px; font-weight: 700; }
+.diag-score.is-ok { border-color: var(--green); }
+.diag-score.is-ok span { color: var(--green); }
+.diag-score.is-mid span { color: var(--amber); }
+.diag-score.is-low span { color: var(--rose); }
+
+.diag-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.diag-item.is-ok { border-left: 3px solid var(--green); }
+.diag-item.is-no { border-left: 3px solid var(--rose); }
+.diag-ans { margin: 9px 0 0 31px; font-size: 13.5px; color: var(--text-soft); }
+.diag-ans.is-right { color: var(--green); font-weight: 650; }
+.diag-fb { margin: 7px 0 0 31px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.diag-link { margin: 7px 0 0 31px; font-size: 13px; font-weight: 650; }
+.diag-back { margin-top: 18px; font-size: 13px; }
 .formula-row .f-expr {
   font-family: var(--font-math);
   font-size: 19px;
@@ -1180,7 +1357,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* ------------------------------ Print ------------------------------ */
 
 @media print {
-  .topbar, .sidebar, .pager, .exercise-actions, .exercise-check, .exercise-self, .exercise-hints, .checkpoint, .tags, .overlay, .formulaire-toolbar, .site-footer { display: none !important; }
+  .topbar, .sidebar, .pager, .exercise-actions, .exercise-check, .exercise-self, .exercise-hints, .checkpoint, .tags, .trainer-opts, .trainer-foot, .trainer-exp, .tabs, .gr-opts, .diag-foot, .overlay, .formulaire-toolbar, .site-footer { display: none !important; }
   .layout { display: block; }
   .content { max-width: none; padding: 0; }
   .solution[hidden] { display: block !important; }

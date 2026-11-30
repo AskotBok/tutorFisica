@@ -21,6 +21,9 @@ const RESPOSTAS = sandbox.window.RESPOSTAS || {};
 const CONDICOES = sandbox.window.CONDICOES || {};
 const CHECKPOINTS = sandbox.window.CHECKPOINTS || {};
 const TAGS = sandbox.window.TAGS || {};
+const TREINO = sandbox.window.TREINO || [];
+const GRAFICOS = sandbox.window.GRAFICOS || [];
+const DIAG = sandbox.window.DIAGNOSTICO || {};
 
 const problems = [];
 const ids = new Set();
@@ -167,6 +170,77 @@ for (const [key, list] of Object.entries(TAGS)) {
   tagsOk++;
 }
 console.log(`Etiquetas de situação: ${tagsOk} de ${totalEx} exercícios (${vocab.size} etiquetas distintas)`);
+
+let treinoOk = 0;
+if (!Array.isArray(TREINO)) problems.push("treino: TREINO não é um array");
+else {
+  const seen = new Set();
+  for (const it of TREINO) {
+    if (!it || typeof it.id !== "string" || !it.id) { problems.push("treino: item sem id"); continue; }
+    if (seen.has(it.id)) problems.push(`treino: id duplicado ${it.id}`);
+    seen.add(it.id);
+    if (!it.titulo || !it.enunciado || !it.corpo) { problems.push(`treino: ${it.id} sem título/enunciado/corpo`); continue; }
+    if (!Array.isArray(it.forcas) || it.forcas.length < 3) { problems.push(`treino: ${it.id} precisa de pelo menos 3 forças`); continue; }
+    if (it.forcas.some((f) => !f || typeof f.f !== "string" || !f.f.trim() || typeof f.ok !== "boolean")) {
+      problems.push(`treino: ${it.id} tem força inválida`); continue;
+    }
+    const certas = it.forcas.filter((f) => f.ok).length;
+    if (certas < 2) { problems.push(`treino: ${it.id} tem menos de 2 forças corretas`); continue; }
+    if (certas === it.forcas.length) { problems.push(`treino: ${it.id} não tem distratores`); continue; }
+    if (typeof it.fb !== "string" || !it.fb.trim()) { problems.push(`treino: ${it.id} sem explicação`); continue; }
+    treinoOk++;
+  }
+}
+console.log(`Cenários de treino de DCL: ${treinoOk} de ${TREINO.length}`);
+
+let graficosOk = 0;
+if (!Array.isArray(GRAFICOS)) problems.push("graficos: GRAFICOS não é um array");
+else {
+  const seenG = new Set();
+  for (const it of GRAFICOS) {
+    if (!it || typeof it.id !== "string" || !it.id) { problems.push("graficos: item sem id"); continue; }
+    if (seenG.has(it.id)) problems.push(`graficos: id duplicado ${it.id}`);
+    seenG.add(it.id);
+    if (typeof it.q !== "string" || !it.q.trim()) { problems.push(`graficos: ${it.id} sem pergunta`); continue; }
+    if (!Array.isArray(it.opts) || it.opts.length < 2 || it.opts.length > 4) {
+      problems.push(`graficos: ${it.id} precisa de 2 a 4 opções`); continue;
+    }
+    if (it.opts.some((o) => typeof o !== "string" || !o.trim())) { problems.push(`graficos: ${it.id} opção inválida`); continue; }
+    if (!Number.isInteger(it.a) || it.a < 0 || it.a >= it.opts.length) { problems.push(`graficos: ${it.id} resposta inválida`); continue; }
+    if (typeof it.fb !== "string" || !it.fb.trim()) { problems.push(`graficos: ${it.id} sem explicação`); continue; }
+    if (typeof it.figura !== "string" || !it.figura.includes("<figure")) { problems.push(`graficos: ${it.id} sem figura`); continue; }
+    graficosOk++;
+  }
+}
+console.log(`Itens de treino de gráficos: ${graficosOk} de ${GRAFICOS.length}`);
+
+let diagQ = 0;
+const diagMods = Object.keys(DIAG);
+const capToMod = new Map();
+for (const m of CURSO) for (const c of m.capitulos || []) capToMod.set(c.id, m.id);
+for (const mod of CURSO) {
+  const qs = DIAG[mod.id];
+  if (!Array.isArray(qs) || !qs.length) { problems.push(`diagnostico: módulo ${mod.id} sem perguntas`); continue; }
+  if (qs.length < 3 || qs.length > 8) problems.push(`diagnostico: ${mod.id} tem ${qs.length} perguntas (esperado 3 a 8)`);
+  for (const q of qs) {
+    if (typeof q.q !== 'string' || !q.q.trim()) { problems.push(`diagnostico: ${mod.id} pergunta sem enunciado`); continue; }
+    if (!Array.isArray(q.opts) || q.opts.length < 2 || q.opts.length > 4) {
+      problems.push(`diagnostico: ${mod.id} «${q.q.slice(0, 40)}…» precisa de 2 a 4 opções`); continue;
+    }
+    if (q.opts.some((o) => typeof o !== 'string' || !o.trim())) { problems.push(`diagnostico: ${mod.id} opção inválida`); continue; }
+    if (!Number.isInteger(q.a) || q.a < 0 || q.a >= q.opts.length) {
+      problems.push(`diagnostico: ${mod.id} «${q.q.slice(0, 40)}…» com índice de resposta inválido`); continue;
+    }
+    if (!capById.has(q.cap)) { problems.push(`diagnostico: ${mod.id} aponta para capítulo inexistente ${q.cap}`); continue; }
+    if (capToMod.get(q.cap) !== mod.id) problems.push(`diagnostico: ${mod.id} — capítulo ${q.cap} pertence a outro módulo`);
+    if (typeof q.fb !== 'string' || !q.fb.trim()) { problems.push(`diagnostico: ${mod.id} pergunta sem explicação`); continue; }
+    diagQ++;
+  }
+}
+for (const k of diagMods) {
+  if (!CURSO.some((m) => m.id === k)) problems.push(`diagnostico: chave ${k} não corresponde a nenhum módulo`);
+}
+console.log(`Diagnóstico por módulo: ${diagQ} perguntas em ${diagMods.length} de ${CURSO.length} módulos`);
 console.log(problems.length
   ? `\nPROBLEMAS (${problems.length}):\n` + problems.map((p) => ' - ' + p).join('\n')
   : '\nSem problemas estruturais.');
