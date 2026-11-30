@@ -28,17 +28,36 @@ Funcionalidades:
 | Índice navegável com progresso por módulo | barra lateral / `#/indice` |
 | Pesquisa de capítulos, fórmulas e exercícios | campo no topo (atalho `/`) |
 | Formulário global com filtro | menu **Formulário** |
+| Condições de aplicação em cada fórmula (quando usar e quando **não** usar) | formulário do capítulo e global |
+| Checkpoints de leitura com feedback imediato | fim de cada secção (143) |
+| Etiquetas de situação pesquisáveis (sistema, princípio, conceito) | em cada problema; clicar abre a pesquisa |
 | Duas dicas por exercício (geradas do formulário do capítulo; podem ser escritas à mão) | botões **Dica 1 / Dica 2** |
 | Verificação numérica da resposta (tolerância ≈ 2 %) | campo **Verifica a tua resposta** |
 | Autoavaliação *acertei / quase / errei* + fase de bloqueio (guardada no browser) | barra inferior de cada problema |
+| Revisão espaçada: fila “hoje” com os problemas a vencer | menu **Revisão** (`#/revisao`) |
 | Tema claro/escuro (respeita o sistema) | botão ◐ |
 | Figuras (diagramas, gráficos e esquemas) desenhadas por código | junto à explicação e em exemplos/exercícios |
 | Navegação por teclado | `←` / `→` entre capítulos, `Esc` fecha menus |
 | Impressão com soluções visíveis | botão **Imprimir** no capítulo |
 
 O progresso é guardado em `localStorage` (chave `ff-tutor-progress-v1`), no formato
-`{ "capitulo::índice": { e: "acertei" | "quase" | "errei", b: "fase", t: timestamp } }`.
+`{ "capitulo::índice": { e: "acertei" | "quase" | "errei", b: "fase", t: timestamp, n: acertos seguidos, due: timestamp } }`.
 A barra global conta apenas os **acertos**. Podes apagar tudo em *Reiniciar progresso*, na barra lateral.
+
+### Revisão espaçada
+
+Cada avaliação agenda a próxima revisão do problema:
+
+| Avaliação | Próxima revisão |
+|---|---|
+| Errei | +1 dia |
+| Quase | +3 dias |
+| Acertei (1.º, 2.º, 3.º, 4.º acerto seguido) | +3, +7, +21, +60 dias |
+
+O menu **Revisão** mostra o número de problemas a vencer (no topo e na barra lateral) e a fila do dia — cada
+problema aparece com o capítulo de origem, as dicas, a verificação numérica e a autoavaliação. Avaliar um
+problema reagenda-o e retira-o da fila. Um erro faz recuar a fila (volta a 1 dia), o que é intencional:
+revê-se mais o que ainda não está consolidado.
 
 ---
 
@@ -53,6 +72,9 @@ tutor/
 │     ├─ figures.js               ← figuras (SVG gerado por código)
 │     ├─ data/modulo0…7-*.js      ← conteúdo do curso (um ficheiro por módulo)
 │     ├─ data/respostas.js        ← chave de respostas numéricas (“Verifica a tua resposta”)
+│     ├─ data/condicoes.js        ← condições de aplicação de cada fórmula
+│     ├─ data/checkpoints.js      ← perguntas de verificação por secção
+│     ├─ data/tags.js             ← etiquetas de situação dos exercícios
 │     └─ app.js                   ← router, render, progresso, busca, tema
 ├─ IMPLEMENTACAO.md               ← análise e plano por iterações
 └─ fontes/                        ← PDFs originais (não são usados em runtime)
@@ -127,6 +149,53 @@ expressões dessas fórmulas. Se quiseres uma dica específica, acrescenta ao ex
 ```js
 dicas: ["<p>Começa por identificar as forças no bloco.</p>", "<p>Usa ΣF = ma nos dois eixos.</p>"]
 ```
+
+#### Condições de aplicação de uma fórmula
+
+As 144 fórmulas têm uma nota de aplicação (quando usar e quando **não** usar), guardada em
+[`assets/js/data/condicoes.js`](./assets/js/data/condicoes.js) pela chave `<id do capítulo>::<índice da fórmula>`
+(índice começa em **0**, na ordem do array `formulas`):
+
+```js
+window.CONDICOES = {
+  "c3-6::5": "Só com chegada à mesma altura do lançamento e sem arrasto. Em plano inclinado ou cesto, resolve y(t)."
+};
+```
+
+Aparece no formulário do capítulo, no formulário global e na pesquisa (o texto também é pesquisável).
+
+#### Checkpoint de uma secção
+
+Uma pergunta de escolha múltipla no fim da secção, com feedback imediato. Chave `<id do capítulo>::<índice da secção>`
+(índice começa em **0**):
+
+```js
+window.CHECKPOINTS = {
+  "c4-3::0": {
+    q: "Enquanto o corpo está parado, a força de atrito estático…",
+    opts: ["é sempre μeN", "pode ser menor que μeN", "é sempre nula"],
+    a: 1,                                   // índice da opção correta
+    fb: "Ajusta-se até ao máximo μeN, que só ocorre na iminência de deslizar."
+  }
+};
+```
+
+Ao acertar, a explicação substitui o aviso; ao errar, pode tentar outra vez. Todas as 143 secções têm checkpoint.
+
+#### Etiquetas de situação
+
+Cada problema tem 2–4 etiquetas (sistema, princípio e conceito) em
+[`assets/js/data/tags.js`](./assets/js/data/tags.js), pela chave `<id do capítulo>::<índice do exercício>`:
+
+```js
+window.TAGS = {
+  "c4-3::0": ["atrito", "plano inclinado", "2 corpos", "Newton"]
+};
+```
+
+As etiquetas aparecem sob o enunciado como etiquetas clicáveis — clicar preenche a pesquisa com essa
+etiqueta — e entram no índice de pesquisa, pelo que “plano inclinado com atrito” encontra os problemas
+mesmo sem saber o capítulo.
 
 ### 2. Notação matemática
 

@@ -32,6 +32,7 @@
   <nav class="topnav" aria-label="Navegação principal">
     <a class="nav-link" href="#/indice" data-nav="indice">Índice</a>
     <a class="nav-link" href="#/formulario" data-nav="formulario">Formulário</a>
+    <a class="nav-link" href="#/revisao" data-nav="revisao">Revisão<span id="due-badge" class="nav-badge" hidden></span></a>
     <button id="btn-theme" class="icon-btn" aria-label="Alternar tema claro/escuro" title="Alternar tema">◐</button>
   </nav>
 </header>
@@ -45,6 +46,7 @@
         <b id="global-label">0%</b>
       </div>
       <button id="btn-reset" class="linklike" type="button">Reiniciar progresso</button>
+      <a id="sidebar-due" class="linklike" href="#/revisao" hidden></a>
     </div>
     <nav id="indice-nav"></nav>
   </aside>
@@ -76,6 +78,9 @@
 <script src="assets/js/data/modulo6-sistemas.js"></script>
 <script src="assets/js/data/modulo7-corpo-rigido.js"></script>
 <script src="assets/js/data/respostas.js"></script>
+<script src="assets/js/data/condicoes.js"></script>
+<script src="assets/js/data/checkpoints.js"></script>
+<script src="assets/js/data/tags.js"></script>
 
 <!-- ============ Motor da aplicação ============ -->
 <script src="assets/js/app.js"></script>

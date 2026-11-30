@@ -188,7 +188,7 @@ resolvidos e exercícios criados a partir dos diapositivos.
 
 ## 4. Plano de implementação por iterações
 
-> **Estado:** iterações 1 a 7 e 9 concluídas (site funcional, validado com `node verificar.mjs` e verificado no browser).
+> **Estado:** iterações 1 a 7 e 9 a 13 concluídas (site funcional, validado com `node verificar.mjs` e verificado no browser).
 > A iteração 8 fica como trabalho futuro.
 
 Cada iteração termina com um site **funcional e verificável** (não há estados intermédios
@@ -270,6 +270,60 @@ Motivação: a versão 1 estava otimizada para **ler e consultar**. Esta iteraç
 existe resposta) verificação numérica; migração automática do progresso antigo (`true` → `acertei`);
 sem erros de consola; `node verificar.mjs` valida também as chaves de respostas.
 
+### Iteração 10 — Revisão espaçada (P1, concluída)
+
+1. **Agendamento** por exercício: a avaliação (*acertei / quase / errei*) grava `n` (acertos consecutivos) e
+   `due` (próxima revisão) com intervalos 1 / 3 / 3-7-21-60 dias. Migração automática das avaliações
+   anteriores (sem `due`) com base na data em que foram feitas.
+2. **Fila “hoje”** (`#/revisao`): lista dos problemas vencidos, ordenados pela data, com capítulo de origem,
+   dicas, verificação numérica e autoavaliação; ao avaliar, o problema é reagendado e sai da fila.
+3. **Sinalização**: badge no menu (9+ quando saturado), link “↻ N para rever hoje” na barra lateral e cartão
+   no índice quando há revisões a vencer.
+4. **Rota nova** no router (`revisao`), com ligação de navegação e `aria-current` corretos.
+
+**Aceitação:** com avaliações antigas no `localStorage` (formatos `true`, P0 e P1), a fila e os contadores
+aparecem corretamente; avaliar na fila reagenda e atualiza badge/contadores; reiniciar progresso limpa tudo;
+sem erros de consola.
+
+### Iteração 11 — Condições de aplicação das fórmulas (P1, concluída)
+
+1. **Nota de aplicação nas 144 fórmulas** — quando usar e, sobretudo, **quando não usar** (ex.: alcance só com
+   chegada à mesma altura; Torricelli só com aceleração constante; atrito estático máximo só na iminência de
+   deslizar).
+2. Conteúdo em `assets/js/data/condicoes.js` (chave `capítulo::índice`), separado dos módulos para não alterar a
+   estrutura do conteúdo existente.
+3. Renderizada no formulário do capítulo (sob a legenda de símbolos), no formulário global e indexada na pesquisa.
+4. `verificar.mjs` valida as chaves contra os arrays `formulas` (índice válido, texto não vazio).
+
+**Aceitação:** 144 de 144 fórmulas com condição; filtro e pesquisa por texto da condição funcionam;
+sem erros de consola.
+
+### Iteração 12 — Checkpoints de leitura (P1, primeira fase concluída)
+
+1. **Pergunta curta no fim de cada secção**, de escolha múltipla (2–4 opções), com feedback imediato: ao acertar
+   mostra a explicação; ao errar convida a reler e permite nova tentativa (sem revelar a resposta).
+2. Conteúdo em `assets/js/data/checkpoints.js` (chave `capítulo::secção`), separado dos módulos.
+3. **Cobertura completa:** fase 1 nos módulos 2, 4 e 5 (55 secções, maior risco conceptual) e fase 2 nos módulos
+   0, 1, 3, 6 e 7 (88 secções) — **143 de 143 secções**.
+4. `verificar.mjs` valida chave, índice de secção, número de opções, índice da resposta e explicação.
+
+**Aceitação:** uma pergunta por secção nos 34 capítulos; o acerto mostra a explicação e bloqueia as opções; o erro
+permite nova tentativa; impressão esconde os checkpoints; sem erros de consola.
+
+### Iteração 13 — Etiquetas de situação (P1, concluída — fecha o P1)
+
+1. **351 etiquetas** distribuídas pelos 113 problemas (2–4 por exercício), com vocabulário reutilizado de sistema
+   (*2 corpos*, *roldana*, *plano inclinado*, *disco*…), princípio (*Newton*, *energia*, *impulso*…) e conceito
+   (*atrito*, *centrípeta*, *torque*, *rolamento*…).
+2. **Etiquetas clicáveis** sob o enunciado: preenchem a pesquisa do topo e abrem os resultados (sem navegar para
+   outra página).
+3. **Pesquisa por situação**: as etiquetas entram no índice, pelo que “plano inclinado com atrito” encontra os
+   problemas relevantes sem conhecer o capítulo.
+4. `verificar.mjs` valida chaves, índices e formato das etiquetas; conta a cobertura e o vocabulário.
+
+**Aceitação:** 113 de 113 exercícios com etiquetas; contagem de etiquetas por capítulo igual aos dados; clicar numa
+etiqueta abre a pesquisa com resultados; impressão esconde as etiquetas; sem erros de consola.
+
 ### Iteração 8 (futuro, opcional)
 
 - Modo “treino”: 10 exercícios aleatórios do módulo, com correção automática de resultados
@@ -297,6 +351,10 @@ sem erros de consola; `node verificar.mjs` valida também as chaves de respostas
 - [x] Cada capítulo: explicação → fórmulas → exemplos resolvidos → exercícios com dicas progressivas e resolução oculta.
 - [x] Verificação numérica da resposta em 93 dos 113 problemas (os restantes são qualitativos).
 - [x] Autoavaliação *acertei / quase / errei* (com fase de bloqueio) e progresso contado em acertos.
+- [x] Revisão espaçada com fila “hoje” e intervalos 1 / 3 / 3-7-21-60 dias.
+- [x] Condições de aplicação (quando usar / quando não usar) nas 144 fórmulas.
+- [x] Checkpoints de leitura com feedback imediato em todas as 143 secções.
+- [x] Etiquetas de situação nos 113 exercícios, pesquisáveis por situação.
 - [x] Página de Formulário global com filtro (144 fórmulas).
 - [x] Progresso por exercício persistido e barra de progresso por módulo (+ botão de reinício).
 - [x] Tema claro/escuro, layout responsivo, impressão legível.

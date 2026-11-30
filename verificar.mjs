@@ -18,6 +18,9 @@ for (const f of files) {
 }
 const CURSO = sandbox.window.CURSO || [];
 const RESPOSTAS = sandbox.window.RESPOSTAS || {};
+const CONDICOES = sandbox.window.CONDICOES || {};
+const CHECKPOINTS = sandbox.window.CHECKPOINTS || {};
+const TAGS = sandbox.window.TAGS || {};
 
 const problems = [];
 const ids = new Set();
@@ -107,6 +110,63 @@ console.log(`Secções: ${totalSections} | Fórmulas: ${totalFormula} | Exemplos
 console.log(`Exercícios: ${totalEx}`);
 console.log(`Figuras: ${figures}`);
 console.log(`Respostas numéricas verificáveis: ${respostasOk} de ${totalEx} exercícios`);
+
+let condicoesOk = 0;
+for (const [key, txt] of Object.entries(CONDICOES)) {
+  const [capId, idxRaw] = key.split("::");
+  const cap = capById.get(capId);
+  const idx = Number(idxRaw);
+  if (!cap) { problems.push(`condicoes: capítulo inexistente ${capId}`); continue; }
+  if (!Number.isInteger(idx) || idx < 0 || idx >= (cap.formulas || []).length) {
+    problems.push(`condicoes: índice de fórmula inválido ${key}`);
+    continue;
+  }
+  if (typeof txt !== "string" || !txt.trim()) { problems.push(`condicoes: ${key} vazia`); continue; }
+  condicoesOk++;
+}
+console.log(`Condições de aplicação: ${condicoesOk} de ${totalFormula} fórmulas`);
+
+let checkpointsOk = 0;
+for (const [key, cp] of Object.entries(CHECKPOINTS)) {
+  const [capId, idxRaw] = key.split("::");
+  const cap = capById.get(capId);
+  const idx = Number(idxRaw);
+  if (!cap) { problems.push(`checkpoints: capítulo inexistente ${capId}`); continue; }
+  if (!Number.isInteger(idx) || idx < 0 || idx >= (cap.secoes || []).length) {
+    problems.push(`checkpoints: índice de secção inválido ${key}`);
+    continue;
+  }
+  if (!cp || typeof cp.q !== "string" || !cp.q.trim()) { problems.push(`checkpoints: ${key} sem pergunta`); continue; }
+  if (!Array.isArray(cp.opts) || cp.opts.length < 2 || cp.opts.length > 4) {
+    problems.push(`checkpoints: ${key} precisa de 2 a 4 opções`);
+    continue;
+  }
+  if (!Number.isInteger(cp.a) || cp.a < 0 || cp.a >= cp.opts.length) {
+    problems.push(`checkpoints: ${key} resposta correta inválida`);
+    continue;
+  }
+  if (typeof cp.fb !== "string" || !cp.fb.trim()) { problems.push(`checkpoints: ${key} sem explicação`); continue; }
+  checkpointsOk++;
+}
+console.log(`Checkpoints de leitura: ${checkpointsOk} de ${totalSections} secções`);
+
+let tagsOk = 0;
+const vocab = new Set();
+for (const [key, list] of Object.entries(TAGS)) {
+  const [capId, idxRaw] = key.split("::");
+  const cap = capById.get(capId);
+  const idx = Number(idxRaw);
+  if (!cap) { problems.push(`tags: capítulo inexistente ${capId}`); continue; }
+  if (!Number.isInteger(idx) || idx < 0 || idx >= cap.exercicios.length) {
+    problems.push(`tags: índice de exercício inválido ${key}`);
+    continue;
+  }
+  if (!Array.isArray(list) || !list.length) { problems.push(`tags: ${key} sem etiquetas`); continue; }
+  if (list.some((t) => typeof t !== "string" || !t.trim())) { problems.push(`tags: ${key} tem etiqueta inválida`); continue; }
+  list.forEach((t) => vocab.add(t.toLowerCase()));
+  tagsOk++;
+}
+console.log(`Etiquetas de situação: ${tagsOk} de ${totalEx} exercícios (${vocab.size} etiquetas distintas)`);
 console.log(problems.length
   ? `\nPROBLEMAS (${problems.length}):\n` + problems.map((p) => ' - ' + p).join('\n')
   : '\nSem problemas estruturais.');

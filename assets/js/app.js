@@ -8,12 +8,19 @@
   var STORE_KEY = "ff-tutor-progress-v1";
   var THEME_KEY = "ff-tutor-theme";
 
+  // revisão espaçada: 1 dia (errei) · 3 dias (quase) · 3/7/21/60 (acertos consecutivos)
+  var DIA_MS = 86400000;
+  var ACERTOS_DIAS = [3, 7, 21, 60];
+
   /* ---------------------------------------------------------
      Dados
      --------------------------------------------------------- */
 
   var CURSO = window.CURSO || [];
   var RESPOSTAS = window.RESPOSTAS || {};
+  var CONDICOES = window.CONDICOES || {};
+  var CHECKPOINTS = window.CHECKPOINTS || {};
+  var TAGS = window.TAGS || {};
 
   var flat = [];
   CURSO.forEach(function (mod) {
@@ -35,6 +42,7 @@
      --------------------------------------------------------- */
 
   var progress = loadProgress();
+  saveProgress(); // persiste a migração de formato, se houve alguma
 
   function loadProgress() {
     try {
@@ -44,6 +52,12 @@
       Object.keys(data).forEach(function (k) {
         if (data[k] === true) data[k] = { e: "acertei" };
         else if (!data[k] || typeof data[k] !== "object") delete data[k];
+        // entradas anteriores à revisão espaçada: agenda a partir da data da avaliação
+        var st = data[k];
+        if (st && st.e && typeof st.due !== "number") {
+          st.due = startOfDay(st.t || Date.now()) + (st.e === "errei" ? 1 : 3) * DIA_MS;
+          if (typeof st.n !== "number") st.n = st.e === "acertei" ? 1 : 0;
+        }
       });
       return data;
     } catch (e) { return {}; }
@@ -86,6 +100,44 @@
     var parts = [s.acertos + " de " + s.total + " certos"];
     if (s.rever) parts.push(s.rever + " a rever");
     return parts.join(" · ");
+  }
+
+  /* ---------------------------------------------------------
+     Revisão espaçada
+     --------------------------------------------------------- */
+
+  function startOfDay(ts) {
+    var d = new Date(ts);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function schedule(state, prev) {
+    var hoje = startOfDay(Date.now());
+    if (state === "acertei") {
+      var n = ((prev && prev.n) || 0) + 1;
+      var dias = ACERTOS_DIAS[Math.min(n, ACERTOS_DIAS.length) - 1];
+      return { n: n, due: hoje + dias * DIA_MS };
+    }
+    return { n: 0, due: hoje + (state === "quase" ? 3 : 1) * DIA_MS };
+  }
+
+  function dueList() {
+    var agora = Date.now();
+    var out = [];
+    flat.forEach(function (e) {
+      (e.cap.exercicios || []).forEach(function (ex, i) {
+        var st = stateOf(exId(e.cap.id, i));
+        if (st && st.due && st.due <= agora) out.push({ entry: e, ex: ex, i: i, st: st });
+      });
+    });
+    out.sort(function (a, b) { return a.st.due - b.st.due; });
+    return out;
+  }
+
+  function stateText(st) {
+    if (!st) return "";
+    return st.e === "acertei" ? "última vez: acertei" : st.e === "quase" ? "última vez: quase" : "última vez: errei";
   }
 
   function blockOptions(cur) {
@@ -301,6 +353,18 @@
       label.textContent = pct(g, TOTAL_EX) + "%";
       label.title = g + " de " + TOTAL_EX + " exercícios certos";
     }
+    var due = dueList().length;
+    var badge = el("due-badge"), sideDue = el("sidebar-due");
+    if (badge) {
+      badge.textContent = due > 9 ? "9+" : String(due);
+      badge.hidden = !due;
+    }
+    if (sideDue) {
+      sideDue.textContent = due
+        ? "↻ " + due + " para rever hoje"
+        : "↻ Revisão: nada para hoje";
+      sideDue.hidden = false;
+    }
     qsa("#indice-nav a[data-cap]").forEach(function (a) {
       var e = byId[a.getAttribute("data-cap")];
       var dot = qs(".done-dot", a);
@@ -338,6 +402,7 @@
      --------------------------------------------------------- */
 
   function viewHome() {
+    var due = dueList();
     var cards = CURSO.map(function (mod) {
       var st = moduleStats(mod);
       var items = (mod.capitulos || []).map(function (cap) {
@@ -379,6 +444,11 @@
       'acompanha o exemplo resolvido e tenta os problemas <em>antes</em> de abrir a resolução — tens duas dicas ' +
       'progressivas se te bloqueares. No fim, diz como correu (acertei / quase / errei).</p></div></div>' +
 
+      (due.length ? '<div class="callout tip"><span class="ci" aria-hidden="true">↻</span><div>' +
+        '<p><strong>Revisão de hoje:</strong> ' + due.length +
+        (due.length === 1 ? " problema está" : " problemas estão") + ' a vencer. ' +
+        '<a href="#/revisao">Abrir a revisão espaçada →</a></p></div></div>' : "") +
+
       '<h2>Índice do curso</h2>' + cards +
       '<p style="margin-top:22px;color:var(--muted);font-size:13px">' +
       'Estás a ver o índice completo. Também podes usar o <a href="#/formulario">formulário global</a> ou a pesquisa no topo.</p>';
@@ -388,12 +458,31 @@
      Vista: capítulo
      --------------------------------------------------------- */
 
-  function formulaRow(f) {
+  function formulaRow(f, capId, idx) {
+    var quando = CONDICOES[capId + "::" + idx];
     return '<div class="formula-row">' +
       '<div><div class="f-name">' + f.nome + '</div>' +
-      (f.onde ? '<div class="f-if">' + f.onde + '</div>' : "") + '</div>' +
+      (f.onde ? '<div class="f-if">' + f.onde + '</div>' : "") +
+      (quando ? '<div class="f-when">' + quando + '</div>' : "") + '</div>' +
       '<div class="f-expr math">' + f.expr + '</div>' +
       '</div>';
+  }
+
+  function checkpointHtml(capId, i) {
+    var cp = CHECKPOINTS[capId + "::" + i];
+    if (!cp) return "";
+    return '<div class="checkpoint">' +
+      '<p class="cp-q"><span class="cp-tag">Verifica</span>' + cp.q + '</p>' +
+      '<div class="cp-opts">' +
+      cp.opts.map(function (o, k) {
+        return '<button type="button" class="cp-opt" data-i="' + k + '"' +
+          (k === cp.a ? ' data-correct="1"' : "") + '>' + o + '</button>';
+      }).join("") +
+      '</div>' +
+      '<p class="cp-fb" aria-live="polite" hidden>' +
+      '<span class="cp-no">Ainda não. Relê o parágrafo acima e tenta outra vez.</span>' +
+      '<span class="cp-ok">✓ ' + cp.fb + '</span>' +
+      '</p></div>';
   }
 
   function renderExample(ex, i) {
@@ -434,6 +523,12 @@
     var anchor = "ex-" + cap.id + "-" + i;
     var hints = hintBlocks(cap, ex);
     var resp = RESPOSTAS[key];
+    var tags = TAGS[key] || [];
+    var tagHtml = tags.length
+      ? '<div class="tags">' + tags.map(function (t) {
+        return '<button type="button" class="tag-chip" data-tag="' + esc(t) + '">' + esc(t) + '</button>';
+      }).join("") + '</div>'
+      : "";
 
     var check = "";
     if (resp && resp.length) {
@@ -466,6 +561,7 @@
       '</div>' +
       '<div class="exercise-body">' + ex.enunciado + '</div>' +
       (ex.figura || "") +
+      tagHtml +
       '<div class="exercise-hints">' +
       '<div class="hint" id="' + anchor + '-h1" hidden><div class="hint-head">💡 Dica 1 — que ferramentas usar</div>' + hints.h1 + '</div>' +
       '<div class="hint" id="' + anchor + '-h2" hidden><div class="hint-head">💡 Dica 2 — com que equações</div>' + hints.h2 + '</div>' +
@@ -509,13 +605,14 @@
 
     var secoes = (cap.secoes || []).map(function (s, i) {
       return '<div class="section-block" id="sec-' + i + '">' +
-        (s.titulo ? "<h3>" + s.titulo + "</h3>" : "") + s.html + (s.figura || '') + '</div>';
+        (s.titulo ? "<h3>" + s.titulo + "</h3>" : "") + s.html + (s.figura || '') +
+        checkpointHtml(cap.id, i) + '</div>';
     }).join("");
 
     var formulas = (cap.formulas && cap.formulas.length)
       ? '<h2 id="formulas">Fórmulas úteis</h2>' +
         '<div class="formula-box"><div class="fb-head"><span aria-hidden="true">∑</span> Formulário do capítulo</div>' +
-        cap.formulas.map(formulaRow).join("") + '</div>'
+        cap.formulas.map(function (f, i) { return formulaRow(f, cap.id, i); }).join("") + '</div>'
       : "";
 
     var exemplos = (cap.exemplos && cap.exemplos.length)
@@ -559,6 +656,61 @@
   }
 
   /* ---------------------------------------------------------
+     Vista: revisão espaçada
+     --------------------------------------------------------- */
+
+  function reviewEmptyHtml(hasHistory) {
+    if (!hasHistory) {
+      return '<div class="callout key"><span class="ci" aria-hidden="true">↻</span><div>' +
+        '<p><strong>A fila está vazia porque ainda não avaliaste nenhum problema.</strong> ' +
+        'Resolve um exercício, diz como correu (<em>acertei / quase / errei</em>) e ele entra automaticamente ' +
+        'na revisão espaçada. <a href="#/indice">Começar pelo índice</a>.</p></div></div>';
+    }
+    return '<div class="callout key"><span class="ci" aria-hidden="true">✓</span><div>' +
+      '<p><strong>Nada para rever hoje.</strong> As revisões seguintes aparecem aqui à medida que vencem. ' +
+      'Se quiseres adiantar trabalho, escolhe um capítulo no <a href="#/indice">índice</a>.</p></div></div>';
+  }
+
+  function viewRevisao() {
+    var list = dueList();
+    var hasHistory = Object.keys(progress).length > 0;
+
+    var head = '<div class="page-eyebrow">Revisão espaçada</div>' +
+      '<h1>Revisão de hoje</h1>' +
+      '<p class="lead">Problemas que já avaliastes e cuja revisão está a vencer. Resolve outra vez no papel — ' +
+      'a nova avaliação reagenda a próxima revisão.</p>' +
+      '<div class="callout tip"><span class="ci" aria-hidden="true">↻</span><div>' +
+      '<p><strong>Intervalos:</strong> errei → 1 dia · quase → 3 dias · acertos consecutivos → 3, 7, 21 e 60 dias. ' +
+      'Um erro faz recuar a fila, o que é intencional: revê-se mais o que ainda não está consolidado.</p></div></div>';
+
+    if (!list.length) return head + reviewEmptyHtml(hasHistory);
+
+    var items = list.map(function (it) {
+      var cap = it.entry.cap;
+      return '<div class="review-item" data-review-key="' + exId(cap.id, it.i) + '">' +
+        '<div class="review-chapter"><a href="#/capitulo/' + cap.id + '">' +
+        esc(cap.numero + " — " + cap.titulo) + '</a><span>' + esc(stateText(it.st)) + '</span></div>' +
+        renderExercise(cap, it.ex, it.i) +
+        '</div>';
+    }).join("");
+
+    return head +
+      '<div class="review-count" id="revisao-count">' + list.length +
+      (list.length === 1 ? " problema para rever" : " problemas para rever") + '</div>' +
+      '<p class="review-note" id="revisao-note" hidden></p>' +
+      '<div id="revisao-lista">' + items + '</div>';
+  }
+
+  function updateReviewCount() {
+    var box = el("revisao-lista");
+    var count = el("revisao-count");
+    if (!box) return;
+    var n = box.querySelectorAll(".exercise").length;
+    if (count) count.textContent = n + (n === 1 ? " problema para rever" : " problemas para rever");
+    if (!n) box.innerHTML = reviewEmptyHtml(Object.keys(progress).length > 0);
+  }
+
+  /* ---------------------------------------------------------
      Vista: formulário global
      --------------------------------------------------------- */
 
@@ -566,17 +718,19 @@
     var sections = CURSO.map(function (mod) {
       var rows = [];
       (mod.capitulos || []).forEach(function (cap) {
-        (cap.formulas || []).forEach(function (f) {
-          rows.push({ mod: mod, cap: cap, f: f });
+        (cap.formulas || []).forEach(function (f, i) {
+          rows.push({ mod: mod, cap: cap, f: f, i: i, quando: CONDICOES[cap.id + "::" + i] || "" });
         });
       });
       if (!rows.length) return "";
       var body = rows.map(function (r) {
         return '<div class="formula-row" data-search="' +
-          esc((r.f.nome + " " + stripHtml(r.f.expr) + " " + stripHtml(r.f.onde || "") + " " + r.cap.titulo).toLowerCase()) + '">' +
+          esc((r.f.nome + " " + stripHtml(r.f.expr) + " " + stripHtml(r.f.onde || "") + " " +
+            r.quando + " " + r.cap.titulo).toLowerCase()) + '">' +
           '<div><div class="f-name">' + r.f.nome + '</div>' +
           '<div class="f-if">' + (r.f.onde || "") +
-          ' — <a href="#/capitulo/' + r.cap.id + '">' + esc(r.cap.numero + " " + r.cap.titulo) + '</a></div></div>' +
+          ' — <a href="#/capitulo/' + r.cap.id + '">' + esc(r.cap.numero + " " + r.cap.titulo) + '</a></div>' +
+          (r.quando ? '<div class="f-when">' + r.quando + '</div>' : "") + '</div>' +
           '<div class="f-expr math">' + r.f.expr + '</div></div>';
       }).join("");
       return '<section class="formulaire-section" data-mod="' + esc(mod.titulo.toLowerCase()) + '">' +
@@ -643,20 +797,22 @@
         href: "#/capitulo/" + cap.id
       });
       (cap.exercicios || []).forEach(function (ex, i) {
+        var tags = TAGS[exId(cap.id, i)] || [];
         searchIndex.push({
           kind: "Exercício",
           title: cap.numero + " · " + stripHtml(ex.enunciado).slice(0, 90).trim() + "…",
           sub: "Problema " + (i + 1) + " — " + cap.titulo,
-          text: (stripHtml(ex.enunciado) + " " + stripHtml(ex.solucao)).toLowerCase(),
+          text: (stripHtml(ex.enunciado) + " " + stripHtml(ex.solucao) + " " + tags.join(" ")).toLowerCase(),
           href: "#/capitulo/" + cap.id + "/ex-" + cap.id + "-" + i
         });
       });
-      (cap.formulas || []).forEach(function (f) {
+      (cap.formulas || []).forEach(function (f, i) {
         searchIndex.push({
           kind: "Fórmula",
           title: f.nome,
           sub: stripHtml(f.expr) + " — " + cap.titulo,
-          text: (f.nome + " " + stripHtml(f.expr) + " " + stripHtml(f.onde || "")).toLowerCase(),
+          text: (f.nome + " " + stripHtml(f.expr) + " " + stripHtml(f.onde || "") + " " +
+            (CONDICOES[cap.id + "::" + i] || "")).toLowerCase(),
           href: "#/formulario"
         });
       });
@@ -743,6 +899,7 @@
     var parts = raw.split("/");
     if (parts[0] === "capitulo" && parts[1]) return { view: "capitulo", id: parts[1], anchor: parts[2] || null };
     if (parts[0] === "formulario") return { view: "formulario" };
+    if (parts[0] === "revisao") return { view: "revisao" };
     return { view: "indice" };
   }
 
@@ -755,12 +912,11 @@
 
     qsa(".nav-link").forEach(function (a) {
       var target = a.getAttribute("data-nav");
-      if ((r.view === "formulario" && target === "formulario") ||
-          (r.view !== "formulario" && target === "indice")) {
-        a.setAttribute("aria-current", "page");
-      } else {
-        a.removeAttribute("aria-current");
-      }
+      var current = (target === "indice" && (r.view === "indice" || r.view === "capitulo")) ||
+        (target === "formulario" && r.view === "formulario") ||
+        (target === "revisao" && r.view === "revisao");
+      if (current) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
     });
 
     if (r.view === "capitulo") {
@@ -792,6 +948,27 @@
       wireFormularioFilter();
       window.scrollTo(0, 0);
       document.title = "Formulário global — Fundamentos de Física";
+    } else if (r.view === "revisao") {
+      main.innerHTML = viewRevisao();
+      lastEntry = null;
+      setActiveNav(null);
+      wireExercises(function (card) {
+        var key = card.getAttribute("data-key");
+        var st = stateOf(key);
+        var wrap = card.closest(".review-item") || card;
+        wrap.remove();
+        updateReviewCount();
+        updateProgressUI();
+        var note = el("revisao-note");
+        if (note) {
+          note.textContent = st
+            ? "Reagendado para " + new Date(st.due).toLocaleDateString("pt-PT") + "."
+            : "Removido da fila.";
+          note.hidden = false;
+        }
+      });
+      window.scrollTo(0, 0);
+      document.title = "Revisão de hoje — Fundamentos de Física";
     } else {
       main.innerHTML = viewHome();
       lastEntry = null;
@@ -803,8 +980,6 @@
   }
 
   function wireChapter(entry) {
-    var cap = entry.cap;
-
     // Índice interno do capítulo: rolar sem alterar a rota
     qsa(".chapter-toc a").forEach(function (a) {
       a.addEventListener("click", function (ev) {
@@ -814,6 +989,31 @@
       });
     });
 
+    wireExercises(function () { refreshCounters(entry); });
+
+    qsa(".checkpoint").forEach(function (cp) {
+      var fb = qs(".cp-fb", cp);
+      qsa(".cp-opt", cp).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          fb.hidden = false;
+          if (btn.getAttribute("data-correct") !== "1") {
+            btn.classList.add("is-wrong");
+            fb.className = "cp-fb no";
+            return;
+          }
+          fb.className = "cp-fb ok";
+          qsa(".cp-opt", cp).forEach(function (b) {
+            b.disabled = true;
+            b.classList.remove("is-wrong");
+          });
+          btn.classList.add("is-right");
+        });
+      });
+    });
+  }
+
+  function wireExercises(onChange) {
     qsa(".js-hint").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var target = document.getElementById(btn.getAttribute("aria-controls"));
@@ -856,12 +1056,13 @@
         if (cur && cur.e === e) {
           delete progress[key];
         } else {
-          progress[key] = { e: e, t: Date.now() };
+          var sch = schedule(e, cur);
+          progress[key] = { e: e, t: Date.now(), n: sch.n, due: sch.due };
           if (cur && cur.b && e !== "acertei") progress[key].b = cur.b;
         }
         saveProgress();
         reflectState(card, stateOf(key));
-        refreshCounters(entry);
+        if (onChange) onChange(card, key);
       });
     });
 
@@ -872,6 +1073,18 @@
         if (!st) return;
         if (sel.value) st.b = sel.value; else delete st.b;
         saveProgress();
+      });
+    });
+
+    qsa(".tag-chip").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var inp = el("search-input");
+        if (!inp) return;
+        inp.value = btn.getAttribute("data-tag");
+        inp.focus();
+        inp.dispatchEvent(new Event("input"));
+        window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
   }
