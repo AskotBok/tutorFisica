@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-PT" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fundamentos de Física — Tutor interativo</title>
+<meta name="description" content="Lições, formulário e exercícios resolvidos de Fundamentos de Física (mecânica).">
+<link rel="stylesheet" href="assets/css/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f4fd8'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Georgia' text-anchor='middle' fill='white'%3E%CF%86%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
+
+<header class="topbar">
+  <button id="btn-menu" class="icon-btn" aria-label="Abrir índice de capítulos" aria-expanded="false" aria-controls="sidebar">☰</button>
+
+  <a class="brand" href="#/indice">
+    <span class="brand-mark" aria-hidden="true">φ</span>
+    <span class="brand-text">
+      <strong>Fundamentos de Física</strong>
+      <small>Tutor interativo</small>
+    </span>
+  </a>
+
+  <div class="search-wrap">
+    <span class="search-icon" aria-hidden="true">⌕</span>
+    <input id="search-input" type="search" placeholder="Pesquisar capítulos, fórmulas, exercícios…"
+           aria-label="Pesquisar no curso" autocomplete="off" spellcheck="false">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+
+  <nav class="topnav" aria-label="Navegação principal">
+    <a class="nav-link" href="#/indice" data-nav="indice">Índice</a>
+    <a class="nav-link" href="#/formulario" data-nav="formulario">Formulário</a>
+    <button id="btn-theme" class="icon-btn" aria-label="Alternar tema claro/escuro" title="Alternar tema">◐</button>
+  </nav>
+</header>
+
+<div class="layout">
+  <aside id="sidebar" class="sidebar" aria-label="Índice do curso">
+    <div class="sidebar-head">
+      <p class="sidebar-title">Progresso global</p>
+      <div class="global-progress">
+        <div class="bar"><span id="global-bar"></span></div>
+        <b id="global-label">0%</b>
+      </div>
+      <button id="btn-reset" class="linklike" type="button">Reiniciar progresso</button>
+    </div>
+    <nav id="indice-nav"></nav>
+  </aside>
+
+  <button class="overlay" id="overlay" aria-label="Fechar índice" tabindex="-1"></button>
+
+  <main id="conteudo" class="content" tabindex="-1"></main>
+</div>
+
+<footer class="site-footer">
+  <p style="margin:0 0 6px">
+    Conteúdo baseado nas fichas e diapositivos de <strong>Fundamentos de Física</strong> (Departamento de Física, Universidade do Minho).
+  </p>
+  <p style="margin:0">
+    Navegação: <span class="kbd">←</span> / <span class="kbd">→</span> capítulos · <span class="kbd">/</span> pesquisar · <span class="kbd">Esc</span> fechar
+  </p>
+</footer>
+
+<!-- ============ Figuras (desenhadas por código) ============ -->
+<script src="assets/js/figures.js"></script>
+
+<!-- ============ Conteúdo do curso (um ficheiro por módulo) ============ -->
+<script src="assets/js/data/modulo0-introducao.js"></script>
+<script src="assets/js/data/modulo1-grandezas.js"></script>
+<script src="assets/js/data/modulo2-vetores.js"></script>
+<script src="assets/js/data/modulo3-cinematica.js"></script>
+<script src="assets/js/data/modulo4-dinamica.js"></script>
+<script src="assets/js/data/modulo5-energia.js"></script>
+<script src="assets/js/data/modulo6-sistemas.js"></script>
+<script src="assets/js/data/modulo7-corpo-rigido.js"></script>
+
+<!-- ============ Motor da aplicação ============ -->
+<script src="assets/js/app.js"></script>
+</body>
+</html>
