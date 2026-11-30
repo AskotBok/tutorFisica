@@ -1,0 +1,306 @@
+# Tutor de Física — Documento de Implementação
+
+> Website interativo de estudo (lições + formulário + exercícios resolvidos com solução oculta)
+> construído a partir das 12 fontes em `fontes/`.
+
+---
+
+## 1. Análise do problema
+
+### 1.1 Objetivo
+
+Construir um site interativo, autónomo e offline-first que permita estudar a matéria de
+**Fundamentos de Física** (1.º ano universitário, Univ. do Minho), organizada em **capítulos
+mais granulares do que as fontes**.
+
+Cada capítulo deve seguir sempre a mesma sequência pedagógica:
+
+1. **Explicação da matéria** (teoria, com linguagem simples e intuição antes das fórmulas)
+2. **Fórmulas úteis** (caixa de formulário do capítulo, com legenda de símbolos e unidades)
+3. **Exemplos resolvidos** (problema → raciocínio passo a passo → resultado)
+4. **Problemas para resolver** (solução **oculta** até o utilizador clicar em “Revelar solução”)
+5. **Progresso** (marcar exercício como resolvido, guardado no browser)
+
+Além dos capítulos, o site tem **Índice** navegável, **Formulário global** pesquisável,
+**pesquisa de conteúdo** e **modo claro/escuro**.
+
+### 1.2 Levantamento das fontes
+
+**Teoria (6 documentos):**
+
+| Fonte | Conteúdo |
+|---|---|
+| `Introducao à Física.pdf` | Natureza da Física, método científico, ramos |
+| `Grandezas Físicas (1).pdf` | Grandezas fundamentais/derivadas, SI, prefixos, dimensões, homogeneidade |
+| `Revisão Cálculo Vetorial (1).pdf` | Trigonometria, vetores, componentes 2D/3D, versores, produto escalar/vectorial |
+| `Trabalho&Energia.pdf` | Trabalho, energia cinética, potência, energia potencial, conservação |
+| `Sistemas Partículas - Impulso - Choques (1).pdf` | Centro de massa, quantidade de movimento, impulso, colisões |
+| `Dinâmica Corpo Rigido.pdf` | Rotação, momento de inércia, momento de força, momento angular |
+
+**Problemas (6 fichas, todas com soluções):**
+
+| Ficha | Tema | N.º de problemas |
+|---|---|---|
+| F1 | Grandezas, unidades, dimensões **+** cálculo vetorial | 14 + 11 |
+| F2 | Cinemática da partícula, movimento circular, projéteis | 11 + 6 + 7 |
+| F3 | Dinâmica da partícula | 13 |
+| F4 | Impulso e quantidade de movimento | 7 |
+| F5 | Trabalho e energia | 10 |
+| F6 | Dinâmica do corpo rígido | 11 |
+
+### 1.3 Lacunas das fontes (a preencher na redação)
+
+- **Cinemática** e **dinâmica da partícula** não têm diapositivos de teoria: só existem fichas de
+  problemas. A teoria destes módulos será redigida a partir do enunciado dos problemas e do
+  formulário clássico (MRU/MRUV, projéteis, MCU, leis de Newton, atrito, força centrípeta).
+- As fórmulas nos PDFs estão “partidas” pela extração de texto (ex.: `x = v.t`, `E_c = ½mv²`,
+  `τ = r F sen θ`). Serão reescritas em HTML com notação própria.
+- As soluções das fichas são apenas **resultados finais**. Cada exercício do site terá resolução
+  **desenvolvida** (passos, substituição, unidades).
+
+### 1.4 Decisões de arquitetura
+
+| Decisão | Escolha | Justificação |
+|---|---|---|
+| Stack | HTML + CSS + JavaScript puro (sem framework, sem build) | Abre com duplo clique em `index.html`, sem servidor nem `npm install` |
+| Figuras | SVG gerado por JS (`assets/js/figures.js`) | Vetorial (nítido na impressão), adapta-se ao tema via `currentColor`, sem imagens externas |
+| Dados | Ficheiros `assets/js/data/*.js` que preenchem `window.CURSO` | Conteúdo separado da lógica → fácil de acrescentar capítulos |
+| Módulos ES | **Não** (`<script>` clássicos) | `type="module"` é bloqueado em `file://` por CORS |
+| Matemática | HTML/CSS próprio (`<sub>`, `<sup>`, classe `.frac`) | Funciona offline, sem CDN, sem MathJax |
+| Rotas | `location.hash` (`#/capitulo/c3-2`) | Deep-linking e botão “voltar” funcionam sem servidor |
+| Progresso | `localStorage` | Persistente, sem backend |
+| Tema | `data-theme` no `<html>` + `localStorage` | Claro/escuro com preferência do sistema como default |
+| Acessibilidade | Landmarks, `aria-expanded`, foco visível, contraste AA | Leitura confortável em ecrã pequeno e leitor de ecrã |
+
+### 1.5 Estrutura de ficheiros
+
+```
+tutor/
+├─ index.html                  ← shell: cabeçalho, índice, conteúdo, formulário
+├─ IMPLEMENTACAO.md            ← este documento
+├─ README.md                   ← como usar / como acrescentar capítulos
+└─ assets/
+   ├─ css/styles.css
+   └─ js/
+      ├─ data/
+      │  ├─ modulo0-introducao.js
+      │  ├─ modulo1-grandezas.js
+      │  ├─ modulo2-vetores.js
+      │  ├─ modulo3-cinematica.js
+      │  ├─ modulo4-dinamica.js
+      │  ├─ modulo5-energia.js
+      │  ├─ modulo6-sistemas.js
+      │  └─ modulo7-corpo-rigido.js
+      └─ app.js                ← router, render, progresso, busca, tema
+```
+
+---
+
+## 2. Modelo de dados
+
+```js
+window.CURSO = [{
+  id: 'm3', titulo: 'Cinemática da Partícula', icone: '🏃',
+  capitulos: [{
+    id: 'c3-2', numero: '3.2', titulo: 'Movimento retilíneo uniformemente variado',
+    resumo: 'Uma frase para o índice.',
+    secoes: [ { titulo: '…', html: '…' } ],          // explicação da matéria
+    formulas: [ { nome, expr, onde } ],              // formulário do capítulo
+    exemplos: [ { titulo, enunciado, passos[], resultado } ],
+    exercicios: [ {
+      nivel: 'Básico' | 'Intermédio' | 'Avançado',
+      enunciado: 'html',
+      solucao: 'html (passos + resultado)',
+      fonte: 'Ficha F2 — prob. 5'
+    } ]
+  }]
+}]
+```
+
+Regras de conteúdo:
+
+- **Granularidade**: uma ideia-chave por capítulo (≈ 5–10 min de leitura), não uma ficha inteira.
+- **Sempre** as quatro partes: `secoes` → `formulas` → `exemplos` → `exercicios`.
+- Cada exercício tem solução **desenvolvida** e indicação da ficha de origem.
+- Notação: vetores com seta (`.vec`), grandezas em itálico, unidades em romano.
+
+---
+
+## 3. Mapa de capítulos (34 capítulos em 8 módulos)
+
+> A divisão das fontes é por ficha (1 tema). Aqui cada tema é fatiado em capítulos temáticos.
+
+**Módulo 0 — Introdução (2)**
+- 0.1 Natureza da Física e método científico
+- 0.2 Ramos da Física e fronteira entre física clássica e moderna
+
+**Módulo 1 — Grandezas, Unidades e Dimensões (4)**
+- 1.1 Medir: grandezas fundamentais e derivadas
+- 1.2 Sistemas de unidades: SI, CGS, gravitatórios e prefixos
+- 1.3 Conversão de unidades
+- 1.4 Análise dimensional e princípio da homogeneidade
+
+**Módulo 2 — Introdução Matemática: Cálculo Vetorial (4)**
+- 2.1 Trigonometria essencial (funções inversas, lei dos senos e dos cosenos)
+- 2.2 Vetores: características, componentes 2D/3D e versores
+- 2.3 Soma e subtração de vetores; método das componentes
+- 2.4 Produto escalar, produto vetorial e aplicações
+
+**Módulo 3 — Cinemática da Partícula (6)**
+- 3.1 Posição, deslocamento, velocidade média e instantânea
+- 3.2 Aceleração; MRU e MRUV (equações do movimento)
+- 3.3 Leitura de gráficos x(t), v(t) e a(t)
+- 3.4 Movimento em 2D/3D: vetor posição, velocidade e aceleração
+- 3.5 Movimento circular (ω, α, aceleração centrípeta, transmissão)
+- 3.6 Lançamento de projéteis
+
+**Módulo 4 — Dinâmica da Partícula (4)**
+- 4.1 Leis de Newton e diagrama de corpo livre
+- 4.2 Aplicações: tensões, roldanas, elevadores e planos inclinados
+- 4.3 Força de atrito
+- 4.4 Dinâmica do movimento circular (curvas, inclinação, rotação vertical)
+
+**Módulo 5 — Trabalho e Energia (5)**
+- 5.1 Trabalho de uma força (constante, com ângulo e variável)
+- 5.2 Energia cinética, teorema do trabalho-energia
+- 5.3 Potência e rendimento
+- 5.4 Forças conservativas e energia potencial (gravítica e elástica)
+- 5.5 Conservação da energia mecânica (com e sem atrito)
+
+**Módulo 6 — Sistemas de Partículas, Impulso e Colisões (4)**
+- 6.1 Centro de massa e movimento do sistema
+- 6.2 Quantidade de movimento e 2.ª lei de Newton generalizada
+- 6.3 Impulso e teorema do impulso-quantidade de movimento
+- 6.4 Conservação da quantidade de movimento e colisões (elástica, inelástica, coeficiente de restituição)
+
+**Módulo 7 — Dinâmica do Corpo Rígido (5)**
+- 7.1 Cinemática de rotação (ω, α, equações)
+- 7.2 Momento de inércia, raio de giração, Steiner e decomposição
+- 7.3 Momento de uma força e 2.ª lei de Newton para a rotação
+- 7.4 Trabalho, energia de rotação e rolamento
+- 7.5 Momento angular e sua conservação
+
+**Rastreabilidade dos exercícios**: cada problema das Fichas F1–F6 é atribuído a um capítulo (ver coluna `fonte` no
+modelo de dados). Total implementado: **113 problemas**, todos com resolução desenvolvida, além de exemplos
+resolvidos e exercícios criados a partir dos diapositivos.
+
+---
+
+## 4. Plano de implementação por iterações
+
+> **Estado:** iterações 1 a 7 e 9 concluídas (site funcional, validado com `node verificar.mjs` e verificado no browser).
+> A iteração 8 fica como trabalho futuro.
+
+Cada iteração termina com um site **funcional e verificável** (não há estados intermédios
+quebrados).
+
+### Iteração 1 — Esqueleto e motor de render (fundação)
+
+1. `index.html`: cabeçalho (título, botões Índice/Formulário/tema), um único `<main>` onde o router
+   renderiza as três vistas (índice, capítulo, formulário), *sidebar* do índice, *footer*.
+2. `assets/css/styles.css`: variáveis de cor (claro/escuro), tipografia, layout
+   *sidebar + conteúdo*, componentes (cartão, tabela, caixa de fórmula, badge de nível,
+   botão).
+3. `assets/js/app.js`: leitura de `window.CURSO`, router por hash, render do índice e do capítulo,
+   prev/next.
+4. **Aceitação**: abrir `index.html` mostra o índice com os 8 módulos; clicar num capítulo
+   navega e o botão “voltar” do browser funciona.
+
+### Iteração 2 — Capítulo completo (as 4 partes) + solução oculta
+
+1. Render de `secoes`, `formulas`, `exemplos`, `exercicios`.
+2. Botão **“Revelar solução”** por exercício (`aria-expanded`, animação suave, `hidden` até clicar);
+   segundo clique volta a ocultar (“Ocultar solução”).
+3. **“Marcar como resolvido”** por exercício → `localStorage`, com barra de progresso do capítulo.
+4. Paginação anterior/próximo + mini-índice do capítulo (ancorado).
+5. **Aceitação**: um capítulo de teste mostra teoria, fórmulas, exemplo resolvido e 3 exercícios
+   cujas soluções só aparecem ao clicar; o progresso sobrevive a *refresh*.
+
+### Iteração 3 — Formulário global e pesquisa
+
+1. Página **Formulário**: todas as fórmulas agrupadas por módulo, campo de filtro em tempo real,
+   âncora para o capítulo de origem.
+2. **Pesquisa** no cabeçalho: procura em títulos, resumos, texto e enunciados; resultados
+   agrupados com *snippet* destacado.
+3. **Aceitação**: escrever “momento de inércia” no filtro reduz a lista; a pesquisa encontra
+   exercícios e abre o capítulo no exercício certo.
+
+### Iteração 4 — Redação do conteúdo: Módulos 0, 1 e 2
+
+Capítulos 0.1–0.2, 1.1–1.4, 2.1–2.4 (10 capítulos), com exercícios das Fichas F1.
+**Aceitação**: cobertura integral dos problemas de F1 (25 problemas) atribuídos.
+
+### Iteração 5 — Módulos 3 e 4 (Cinemática e Dinâmica)
+
+Capítulos 3.1–3.6 e 4.1–4.4 (10 capítulos), exercícios das Fichas F2 e F3.
+**Aceitação**: 24 problemas de F2 + 13 de F3 resolvidos.
+
+### Iteração 6 — Módulos 5, 6 e 7 (Energia, Sistemas, Corpo Rígido)
+
+Capítulos 5.1–5.5, 6.1–6.4, 7.1–7.5 (14 capítulos), exercícios das Fichas F5, F4 e F6.
+**Aceitação**: 10 + 7 + 11 problemas resolvidos.
+
+### Iteração 7 — Polimento, acessibilidade e validação
+
+1. Responsividade (sidebar em *drawer* no telemóvel), impressão, atalhos ← →, foco visível.
+2. Verificação de links internos, fórmulas sem erros de digitação, unidades coerentes.
+3. `README.md` (como usar, como acrescentar um capítulo, como editar exercícios).
+4. **Aceitação**: navegação completa sem consola com erros; progresso global correto; todos os
+   capítulos têm as 4 partes preenchidas (script de validação em `node`).
+
+### Iteração 9 — Aprendizagem ativa (P0 do plano pedagógico, concluída)
+
+Motivação: a versão 1 estava otimizada para **ler e consultar**. Esta iteração torna a prática
+**incremental** e o progresso **significativo**.
+
+1. **Dicas progressivas** por exercício: *Dica 1* (que ferramentas — nomes das fórmulas do capítulo),
+   *Dica 2* (que equações — expressões), e só depois a **Resolução** completa. Campo `dicas` opcional
+   por exercício permite substituir as dicas automáticas.
+2. **Verificação numérica** da resposta: campo por sub-alínea, tolerância de 2 % (configurável),
+   aceita vírgula decimal, notação científica e sinais. Chave em `assets/js/data/respostas.js`
+   (93 de 113 exercícios; os restantes são qualitativos).
+3. **Autoavaliação** em vez de *checkbox*: *Acertei / Quase / Errei* + fase de bloqueio
+   (princípio, equações/diagrama, contas, interpretação), guardada com timestamp para futura
+   revisão espaçada. Progresso global e por módulo contam **acertos**.
+4. **Correções de rigor**: tempo de leitura calculado por palavras (150 ppm) + fórmulas, em vez da
+   estimativa anterior (que mostrava sempre ≈3 min); nota explícita sobre algarismos significativos
+   nos passos intermédios.
+
+**Aceitação:** todas as 34 páginas de capítulo renderizam com 2 dicas, autoavaliação e (quando
+existe resposta) verificação numérica; migração automática do progresso antigo (`true` → `acertei`);
+sem erros de consola; `node verificar.mjs` valida também as chaves de respostas.
+
+### Iteração 8 (futuro, opcional)
+
+- Modo “treino”: 10 exercícios aleatórios do módulo, com correção automática de resultados
+  numéricos e tolerância (ex.: 2 %).
+- Exportar/importar progresso em JSON.
+- Modo offline via `manifest`/PWA.
+
+---
+
+## 5. Riscos e mitigação
+
+| Risco | Mitigação |
+|---|---|
+| Fórmulas ilegíveis vindas dos PDFs | Reescrever à mão em HTML; revisão cruzada com as soluções das fichas |
+| Conteúdo de cinemática/dinâmica sem teoria na fonte | Redigir teoria a partir do formulário clássico e validar com os problemas resolvidos |
+| Site grande num único `app.js` | Conteúdo isolado em ficheiros por módulo; `app.js` só com lógica |
+| `file://` bloqueia módulos/fetch | Scripts clássicos e dados em `window.CURSO`; nenhum `fetch` |
+| Perda de progresso | `localStorage` com *namespace* próprio + import/export na iteração 8 |
+
+---
+
+## 6. Critérios de aceitação finais (definição de “pronto”)
+
+- [x] Índice com 8 módulos / 34 capítulos, navegável e pesquisável.
+- [x] Cada capítulo: explicação → fórmulas → exemplos resolvidos → exercícios com dicas progressivas e resolução oculta.
+- [x] Verificação numérica da resposta em 93 dos 113 problemas (os restantes são qualitativos).
+- [x] Autoavaliação *acertei / quase / errei* (com fase de bloqueio) e progresso contado em acertos.
+- [x] Página de Formulário global com filtro (144 fórmulas).
+- [x] Progresso por exercício persistido e barra de progresso por módulo (+ botão de reinício).
+- [x] Tema claro/escuro, layout responsivo, impressão legível.
+- [x] 20 figuras (diagramas de forças, gráficos e esquemas) geradas por código em SVG, integradas nos capítulos.
+- [x] 113 problemas das fichas F1–F6 com resolução desenvolvida.
+- [x] Abre por duplo clique, sem servidor, sem erros na consola.
+- [x] `node verificar.mjs` sem problemas estruturais (HTML balanceado, ids únicos, 4 partes por capítulo).

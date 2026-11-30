@@ -13,6 +13,7 @@
      --------------------------------------------------------- */
 
   var CURSO = window.CURSO || [];
+  var RESPOSTAS = window.RESPOSTAS || {};
 
   var flat = [];
   CURSO.forEach(function (mod) {
@@ -38,7 +39,13 @@
   function loadProgress() {
     try {
       var raw = localStorage.getItem(STORE_KEY);
-      return raw ? JSON.parse(raw) : {};
+      var data = raw ? JSON.parse(raw) : {};
+      // migração do formato antigo: true (resolvido) → { e: "acertei" }
+      Object.keys(data).forEach(function (k) {
+        if (data[k] === true) data[k] = { e: "acertei" };
+        else if (!data[k] || typeof data[k] !== "object") delete data[k];
+      });
+      return data;
     } catch (e) { return {}; }
   }
 
@@ -46,29 +53,52 @@
     try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) { /* modo privado */ }
   }
 
-  function isDone(capId, i) { return progress[exId(capId, i)] === true; }
+  function stateOf(key) { return progress[key] || null; }
 
-  function chapterDone(cap) {
+  function chapterStats(cap) {
     var exs = cap.exercicios || [];
-    if (!exs.length) return 0;
+    var acertos = 0, rever = 0;
+    exs.forEach(function (_, i) {
+      var st = stateOf(exId(cap.id, i));
+      if (!st) return;
+      if (st.e === "acertei") acertos++; else rever++;
+    });
+    return { total: exs.length, acertos: acertos, rever: rever };
+  }
+
+  function moduleStats(mod) {
+    var total = 0, acertos = 0, rever = 0;
+    (mod.capitulos || []).forEach(function (cap) {
+      var s = chapterStats(cap);
+      total += s.total; acertos += s.acertos; rever += s.rever;
+    });
+    return { total: total, acertos: acertos, rever: rever };
+  }
+
+  function globalAcertos() {
     var n = 0;
-    for (var i = 0; i < exs.length; i++) if (isDone(cap.id, i)) n++;
+    flat.forEach(function (e) { n += chapterStats(e.cap).acertos; });
     return n;
   }
 
-  function moduleDone(mod) {
-    var total = 0, done = 0;
-    (mod.capitulos || []).forEach(function (cap) {
-      total += (cap.exercicios || []).length;
-      done += chapterDone(cap);
-    });
-    return { total: total, done: done };
+  function progressLabel(s) {
+    if (!s.total) return "";
+    var parts = [s.acertos + " de " + s.total + " certos"];
+    if (s.rever) parts.push(s.rever + " a rever");
+    return parts.join(" · ");
   }
 
-  function globalDone() {
-    var done = 0;
-    flat.forEach(function (e) { done += chapterDone(e.cap); });
-    return done;
+  function blockOptions(cur) {
+    var opts = [
+      ["", "Onde bloqueaste? (opcional)"],
+      ["principio", "Não sabia que princípio usar"],
+      ["equacoes", "Montar as equações / diagrama"],
+      ["contas", "Contas e álgebra"],
+      ["interpretacao", "Interpretar o resultado / unidades"]
+    ];
+    return opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + '>' + o[1] + '</option>';
+    }).join("");
   }
 
   /* ---------------------------------------------------------
@@ -85,6 +115,20 @@
     var d = document.createElement("div");
     d.innerHTML = String(html || "");
     return (d.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function wordCount(html) {
+    var t = stripHtml(html);
+    return t ? t.split(/\s+/).length : 0;
+  }
+
+  function readingMinutes(cap) {
+    var words = (cap.secoes || []).reduce(function (n, s) { return n + wordCount(s.html); }, 0);
+    words += (cap.exemplos || []).reduce(function (n, e) {
+      return n + wordCount(e.enunciado) + (e.passos || []).reduce(function (m, p) { return m + wordCount(p); }, 0);
+    }, 0);
+    var formulas = (cap.formulas || []).length;
+    return Math.max(2, Math.round(words / 150 + formulas * 0.2));
   }
 
   function el(id) { return document.getElementById(id); }
@@ -105,6 +149,76 @@
     if (n.indexOf("bás") === 0 || n.indexOf("bas") === 0) return "basico";
     if (n.indexOf("avan") === 0 || n.indexOf("dif") === 0) return "avancado";
     return "intermedio";
+  }
+
+  function parseNum(raw) {
+    var s = String(raw == null ? "" : raw)
+      .replace(/\u00a0/g, " ")
+      .replace(/[−–—]/g, "-")
+      .replace(/\s+/g, "")
+      .replace(/×/g, "x")
+      .replace(/\*10\^?/g, "e")
+      .replace(/x10\^?/g, "e")
+      .replace(/10\^?/g, "1e")
+      .replace(/,/g, ".");
+    if (!s) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+  function checkCard(card) {
+    if (!card) return;
+    var items = qsa(".check-item", card);
+    var feedback = qs(".check-feedback", card);
+    var empty = false, allOk = true;
+
+    items.forEach(function (item) {
+      var inp = qs("input", item);
+      var mark = qs(".check-mark", item);
+      var target = parseFloat(item.getAttribute("data-v"));
+      var tol = parseFloat(item.getAttribute("data-tol"));
+      if (!isFinite(tol)) tol = 0.02;
+      var val = parseNum(inp.value);
+      if (val === null) {
+        empty = true;
+        item.classList.remove("is-right", "is-wrong");
+        mark.textContent = "";
+        mark.className = "check-mark";
+        return;
+      }
+      var ok = Math.abs(val - target) <= Math.max(Math.abs(target) * tol, 0.005);
+      item.classList.toggle("is-right", ok);
+      item.classList.toggle("is-wrong", !ok);
+      mark.textContent = ok ? "✓" : "✗";
+      mark.className = "check-mark " + (ok ? "ok" : "no");
+      if (!ok) allOk = false;
+    });
+
+    if (empty) {
+      feedback.textContent = "Escreve um valor em cada campo (podes usar vírgula ou ponto decimal).";
+      feedback.className = "check-feedback";
+      return;
+    }
+    if (allOk) {
+      feedback.textContent = "✓ Tudo certo. Compara agora o teu raciocínio com a resolução.";
+      feedback.className = "check-feedback ok";
+    } else {
+      feedback.textContent = "Ainda não. Confirma as unidades e tenta outra vez — ou abre a Dica 1.";
+      feedback.className = "check-feedback no";
+    }
+  }
+
+  function reflectState(card, st) {
+    card.classList.toggle("is-solved", !!st && st.e === "acertei");
+    card.classList.toggle("is-rever", !!st && st.e !== "acertei");
+    qsa(".self-btn", card).forEach(function (b) {
+      b.setAttribute("aria-pressed", st && b.getAttribute("data-e") === st.e ? "true" : "false");
+    });
+    var block = qs(".self-block", card);
+    if (block) {
+      block.hidden = !st || st.e === "acertei";
+      block.value = (st && st.b) || "";
+    }
   }
 
   /* ---------------------------------------------------------
@@ -144,12 +258,11 @@
     var nav = el("indice-nav");
     if (!nav) return;
     var html = CURSO.map(function (mod) {
-      var st = moduleDone(mod);
-      var countCls = st.total && st.done === st.total ? "mod-count is-done" : "mod-count";
+      var st = moduleStats(mod);
+      var countCls = st.total && st.acertos === st.total ? "mod-count is-done" : "mod-count";
       var items = (mod.capitulos || []).map(function (cap) {
-        var exs = (cap.exercicios || []).length;
-        var done = chapterDone(cap);
-        var dot = exs && done === exs ? '<span class="done-dot" aria-label="completo"></span>' : "";
+        var cs = chapterStats(cap);
+        var dot = cs.total && cs.acertos === cs.total ? '<span class="done-dot" aria-label="completo"></span>' : "";
         return '<li><a href="#/capitulo/' + cap.id + '" data-cap="' + cap.id + '">' +
           '<span class="num">' + esc(cap.numero) + '</span>' +
           '<span class="ct">' + esc(cap.titulo) + '</span>' + dot + '</a></li>';
@@ -160,7 +273,7 @@
         '" data-mod="' + mod.id + '">' +
         '<span class="mod-icon" aria-hidden="true">' + (mod.icone || "•") + '</span>' +
         '<span>' + esc(mod.titulo) + '</span>' +
-        '<span class="' + countCls + '">' + (st.total ? st.done + "/" + st.total : "—") + '</span>' +
+        '<span class="' + countCls + '">' + (st.total ? st.acertos + "/" + st.total : "—") + '</span>' +
         '<span class="chev" aria-hidden="true">▾</span>' +
         '</button>' +
         '<ul class="mod-chapters"' + (expanded[mod.id] ? "" : " hidden") + '>' + items + '</ul>' +
@@ -181,16 +294,19 @@
   }
 
   function updateProgressUI() {
-    var g = globalDone();
+    var g = globalAcertos();
     var bar = el("global-bar"), label = el("global-label");
     if (bar) bar.style.width = pct(g, TOTAL_EX) + "%";
-    if (label) label.textContent = pct(g, TOTAL_EX) + "%";
+    if (label) {
+      label.textContent = pct(g, TOTAL_EX) + "%";
+      label.title = g + " de " + TOTAL_EX + " exercícios certos";
+    }
     qsa("#indice-nav a[data-cap]").forEach(function (a) {
       var e = byId[a.getAttribute("data-cap")];
       var dot = qs(".done-dot", a);
       if (!e) return;
-      var exs = (e.cap.exercicios || []).length;
-      var complete = exs && chapterDone(e.cap) === exs;
+      var cs = chapterStats(e.cap);
+      var complete = cs.total && cs.acertos === cs.total;
       if (complete && !dot) {
         var s = document.createElement("span");
         s.className = "done-dot";
@@ -223,12 +339,11 @@
 
   function viewHome() {
     var cards = CURSO.map(function (mod) {
-      var st = moduleDone(mod);
+      var st = moduleStats(mod);
       var items = (mod.capitulos || []).map(function (cap) {
-        var exs = (cap.exercicios || []).length;
-        var done = chapterDone(cap);
-        var status = exs && done === exs ? '<span class="status">✓ completo</span>'
-          : exs ? '<span class="status" style="color:var(--muted)">' + done + "/" + exs + '</span>' : "";
+        var cs = chapterStats(cap);
+        var status = cs.total && cs.acertos === cs.total ? '<span class="status">✓ completo</span>'
+          : (cs.acertos || cs.rever) ? '<span class="status" style="color:var(--muted)">' + cs.acertos + "/" + cs.total + '</span>' : "";
         return '<li><a href="#/capitulo/' + cap.id + '">' +
           '<span class="num">' + esc(cap.numero) + '</span>' +
           '<span><span>' + esc(cap.titulo) + '</span><span class="desc">' + esc(cap.resumo || "") + '</span></span>' +
@@ -243,8 +358,8 @@
         '</div>' +
         '<ul class="chapter-list">' + items + '</ul>' +
         '<div class="module-foot">' +
-        '<div class="mini-bar"><span style="width:' + pct(st.done, st.total) + '%"></span></div>' +
-        '<span>' + st.done + '/' + st.total + ' exercícios</span>' +
+        '<div class="mini-bar"><span style="width:' + pct(st.acertos, st.total) + '%"></span></div>' +
+        '<span>' + st.acertos + '/' + st.total + ' certos</span>' +
         '</div></section>';
     }).join("");
 
@@ -261,8 +376,8 @@
 
       '<div class="callout key"><span class="ci" aria-hidden="true">〽</span><div>' +
       '<p><strong>Como usar.</strong> Escolhe um capítulo no índice, lê a explicação e as fórmulas, ' +
-      'acompanha o exemplo resolvido e tenta os problemas <em>antes</em> de revelar a solução. ' +
-      'Marca como resolvido para acompanhar o progresso.</p></div></div>' +
+      'acompanha o exemplo resolvido e tenta os problemas <em>antes</em> de abrir a resolução — tens duas dicas ' +
+      'progressivas se te bloqueares. No fim, diz como correu (acertei / quase / errei).</p></div></div>' +
 
       '<h2>Índice do curso</h2>' + cards +
       '<p style="margin-top:22px;color:var(--muted);font-size:13px">' +
@@ -293,11 +408,57 @@
       '</div>';
   }
 
+  function hintBlocks(cap, ex) {
+    var custom = ex.dicas || [];
+    var names = [];
+    (cap.formulas || []).forEach(function (f) {
+      var n = stripHtml(f.nome);
+      if (n && names.indexOf(n) === -1) names.push(n);
+    });
+    var h1 = custom[0] || (names.length
+      ? "<p><strong>Que ferramentas?</strong> Este capítulo dá-te: " + names.slice(0, 8).map(esc).join(" · ") +
+        ". Escreve primeiro o que é dado e o que é pedido, em unidades SI.</p>"
+      : "<p><strong>Por onde começar?</strong> Relê a explicação e escreve o que é dado e o que é pedido, " +
+        "com unidades SI, antes de fazer contas.</p>");
+    var h2 = custom[1] || ((cap.formulas || []).length
+      ? "<p><strong>Com que relações?</strong> Tenta montar a resolução só com estas expressões:</p><ul>" +
+        cap.formulas.slice(0, 8).map(function (f) { return "<li>" + f.expr + "</li>"; }).join("") + "</ul>"
+      : "<p><strong>Plano:</strong> identifica o princípio em jogo, escreve a relação de partida, substitui os " +
+        "dados e resolve para a incógnita. Só depois compares com a resolução.</p>");
+    return { h1: h1, h2: h2 };
+  }
+
   function renderExercise(cap, ex, i) {
     var key = exId(cap.id, i);
-    var solved = isDone(cap.id, i);
+    var st = stateOf(key);
     var anchor = "ex-" + cap.id + "-" + i;
-    return '<article class="exercise' + (solved ? " is-solved" : "") + '" id="' + anchor + '" data-key="' + key + '">' +
+    var hints = hintBlocks(cap, ex);
+    var resp = RESPOSTAS[key];
+
+    var check = "";
+    if (resp && resp.length) {
+      check = '<div class="exercise-check">' +
+        '<p class="check-title">Verifica a tua resposta <span>(tolerância ≈ 2 %)</span></p>' +
+        '<div class="check-grid">' +
+        resp.map(function (r, k) {
+          var id = anchor + "-in-" + k;
+          return '<label class="check-item" for="' + id + '" data-v="' + r.v + '"' +
+            (r.tol != null ? ' data-tol="' + r.tol + '"' : "") + '>' +
+            '<span class="check-label">' + esc(r.rot || "resposta") + '</span>' +
+            '<span class="check-input"><input id="' + id + '" type="text" inputmode="decimal" ' +
+            'autocomplete="off" spellcheck="false" placeholder="valor" aria-label="' + esc((r.rot || "resposta") + (r.u ? " em " + r.u : "")) + '">' +
+            (r.u ? '<span class="check-unit">' + esc(r.u) + '</span>' : "") +
+            '<span class="check-mark" aria-hidden="true"></span></span></label>';
+        }).join("") +
+        '</div>' +
+        '<div class="check-foot"><button type="button" class="btn btn-ghost js-check">' +
+        '<span class="ico" aria-hidden="true">✓</span>Verificar</button>' +
+        '<span class="check-feedback" aria-live="polite"></span></div>' +
+        '</div>';
+    }
+
+    return '<article class="exercise' + (st && st.e === "acertei" ? " is-solved" : "") +
+      (st && st.e !== "acertei" ? " is-rever" : "") + '" id="' + anchor + '" data-key="' + key + '">' +
       '<div class="exercise-head">' +
       '<span class="exercise-num">' + (i + 1) + '</span>' +
       '<span class="badge ' + levelClass(ex.nivel) + '">' + esc(ex.nivel || "Intermédio") + '</span>' +
@@ -305,17 +466,35 @@
       '</div>' +
       '<div class="exercise-body">' + ex.enunciado + '</div>' +
       (ex.figura || "") +
-      '<div class="exercise-actions">' +
-      '<button class="btn btn-primary js-reveal" aria-expanded="false" aria-controls="' + anchor + '-sol">' +
-      '<span class="ico" aria-hidden="true">👁</span><span class="lbl">Revelar solução</span></button>' +
-      '<button class="btn btn-solved js-solved" aria-pressed="' + (solved ? "true" : "false") + '">' +
-      '<span class="ico" aria-hidden="true">' + (solved ? "✓" : "○") + '</span>' +
-      '<span class="lbl">' + (solved ? "Resolvido" : "Marcar como resolvido") + '</span></button>' +
+      '<div class="exercise-hints">' +
+      '<div class="hint" id="' + anchor + '-h1" hidden><div class="hint-head">💡 Dica 1 — que ferramentas usar</div>' + hints.h1 + '</div>' +
+      '<div class="hint" id="' + anchor + '-h2" hidden><div class="hint-head">💡 Dica 2 — com que equações</div>' + hints.h2 + '</div>' +
       '</div>' +
+      '<div class="exercise-actions">' +
+      '<button type="button" class="btn btn-ghost js-hint" aria-expanded="false" aria-controls="' + anchor + '-h1" data-label="Dica 1">' +
+      '<span class="ico" aria-hidden="true">💡</span><span class="lbl">Dica 1</span></button>' +
+      '<button type="button" class="btn btn-ghost js-hint" aria-expanded="false" aria-controls="' + anchor + '-h2" data-label="Dica 2">' +
+      '<span class="ico" aria-hidden="true">💡</span><span class="lbl">Dica 2</span></button>' +
+      '<button type="button" class="btn btn-primary js-reveal" aria-expanded="false" aria-controls="' + anchor + '-sol">' +
+      '<span class="ico" aria-hidden="true">👁</span><span class="lbl">Resolução</span></button>' +
+      '</div>' +
+      check +
       '<div class="solution" id="' + anchor + '-sol" hidden>' +
       '<div class="sol-head"><span aria-hidden="true">✔</span> Resolução</div>' +
       ex.solucao +
-      '</div></article>';
+      '</div>' +
+      '<div class="exercise-self">' +
+      '<span class="self-q">Como correu?</span>' +
+      '<div class="self-btns">' +
+      '<button type="button" class="self-btn" data-e="acertei" aria-pressed="' + (st && st.e === "acertei" ? "true" : "false") + '">✓ Acertei</button>' +
+      '<button type="button" class="self-btn" data-e="quase" aria-pressed="' + (st && st.e === "quase" ? "true" : "false") + '">≈ Quase</button>' +
+      '<button type="button" class="self-btn" data-e="errei" aria-pressed="' + (st && st.e === "errei" ? "true" : "false") + '">✗ Errei</button>' +
+      '</div>' +
+      '<select class="self-block" aria-label="Onde bloqueaste"' + (st && st.e !== "acertei" ? "" : " hidden") + '>' +
+      blockOptions(st && st.b) +
+      '</select>' +
+      '</div>' +
+      '</article>';
   }
 
   function viewChapter(entry, anchor) {
@@ -345,9 +524,11 @@
 
     var exercises = exs.length
       ? '<div class="exercises-head"><h2 id="exercicios">Problemas para resolver</h2>' +
-        '<span class="exercises-progress" id="cap-progress">' + chapterDone(cap) + ' de ' + exs.length + ' resolvidos</span></div>' +
+        '<span class="exercises-progress" id="cap-progress">' + progressLabel(chapterStats(cap)) + '</span></div>' +
         '<p style="color:var(--muted);font-size:13.5px;margin-top:0">' +
-        'Tenta resolver no papel antes de revelar a solução. Se te bloqueares, abre só o primeiro passo mentalmente e tenta outra vez.</p>' +
+        'Tenta resolver no papel antes de abrir a resolução: usa <strong>Dica 1</strong> (que ferramentas) e ' +
+        '<strong>Dica 2</strong> (que equações) só se precisares. Apresenta o resultado final com 3 algarismos ' +
+        'significativos — as soluções mostram mais algarismos nos passos intermédios para poderes verificar as contas.</p>' +
         exs.map(function (ex, i) { return renderExercise(cap, ex, i); }).join("")
       : "";
 
@@ -367,7 +548,7 @@
       '<div class="chapter-meta">' +
       '<span class="chip module">' + (mod.icone || "") + ' ' + esc(mod.titulo) + '</span>' +
       (exs.length ? '<span class="chip">' + exs.length + ' problemas</span>' : "") +
-      '<span class="chip teal">' + Math.max(3, Math.round((stripHtml(secoes).length + 900) / 900)) + ' min de leitura</span>' +
+      '<span class="chip teal">' + readingMinutes(cap) + ' min de leitura</span>' +
       '<span class="chip" style="margin-left:auto;cursor:pointer" onclick="window.print()" role="button" tabindex="0">🖨 Imprimir</span>' +
       '</div>' +
       (cap.resumo ? '<p class="lead">' + esc(cap.resumo) + '</p>' : "") +
@@ -633,6 +814,17 @@
       });
     });
 
+    qsa(".js-hint").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var target = document.getElementById(btn.getAttribute("aria-controls"));
+        if (!target) return;
+        var show = target.hidden;
+        target.hidden = !show;
+        btn.setAttribute("aria-expanded", show ? "true" : "false");
+        qs(".lbl", btn).textContent = (show ? "Fechar " : "") + btn.getAttribute("data-label");
+      });
+    });
+
     qsa(".js-reveal").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var sol = document.getElementById(btn.getAttribute("aria-controls"));
@@ -640,35 +832,60 @@
         var show = sol.hidden;
         sol.hidden = !show;
         btn.setAttribute("aria-expanded", show ? "true" : "false");
-        qs(".lbl", btn).textContent = show ? "Ocultar solução" : "Revelar solução";
+        qs(".lbl", btn).textContent = show ? "Ocultar resolução" : "Resolução";
         qs(".ico", btn).textContent = show ? "🙈" : "👁";
       });
     });
 
-    qsa(".js-solved").forEach(function (btn) {
+    qsa(".js-check").forEach(function (btn) {
+      btn.addEventListener("click", function () { checkCard(btn.closest(".exercise")); });
+    });
+
+    qsa(".check-item input").forEach(function (inp) {
+      inp.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") { ev.preventDefault(); checkCard(inp.closest(".exercise")); }
+      });
+    });
+
+    qsa(".self-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var card = btn.closest(".exercise");
         var key = card.getAttribute("data-key");
-        var on = !progress[key];
-        progress[key] = on;
-        if (!on) delete progress[key];
-        saveProgress();
-        card.classList.toggle("is-solved", on);
-        btn.setAttribute("aria-pressed", on ? "true" : "false");
-        qs(".lbl", btn).textContent = on ? "Resolvido" : "Marcar como resolvido";
-        qs(".ico", btn).textContent = on ? "✓" : "○";
-        var pr = el("cap-progress");
-        if (pr) pr.innerHTML = chapterDone(cap) + " de " + (cap.exercicios || []).length + " resolvidos";
-        updateProgressUI();
-        // atualiza também o contador do módulo no índice lateral
-        var navCount = qs('.mod-toggle[data-mod="' + entry.mod.id + '"] .mod-count');
-        if (navCount) {
-          var st = moduleDone(entry.mod);
-          navCount.textContent = st.total ? st.done + "/" + st.total : "—";
-          navCount.classList.toggle("is-done", st.total > 0 && st.done === st.total);
+        var e = btn.getAttribute("data-e");
+        var cur = stateOf(key);
+        if (cur && cur.e === e) {
+          delete progress[key];
+        } else {
+          progress[key] = { e: e, t: Date.now() };
+          if (cur && cur.b && e !== "acertei") progress[key].b = cur.b;
         }
+        saveProgress();
+        reflectState(card, stateOf(key));
+        refreshCounters(entry);
       });
     });
+
+    qsa(".self-block").forEach(function (sel) {
+      sel.addEventListener("change", function () {
+        var card = sel.closest(".exercise");
+        var st = stateOf(card.getAttribute("data-key"));
+        if (!st) return;
+        if (sel.value) st.b = sel.value; else delete st.b;
+        saveProgress();
+      });
+    });
+  }
+
+  function refreshCounters(entry) {
+    var pr = el("cap-progress");
+    if (pr) pr.textContent = progressLabel(chapterStats(entry.cap));
+    updateProgressUI();
+    var navCount = qs('.mod-toggle[data-mod="' + entry.mod.id + '"] .mod-count');
+    if (navCount) {
+      var st = moduleStats(entry.mod);
+      navCount.textContent = st.total ? st.acertos + "/" + st.total : "—";
+      navCount.classList.toggle("is-done", st.total > 0 && st.acertos === st.total);
+    }
   }
 
   /* ---------------------------------------------------------

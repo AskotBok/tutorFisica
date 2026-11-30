@@ -59,6 +59,8 @@ window.CURSO.push({
             "<p>Ao apresentar resultados, o número de algarismos deve refletir a precisão dos dados. " +
             "Regra de bolso para este curso: <strong>3 algarismos significativos</strong> no resultado final, " +
             "e nunca mais do que o dado menos preciso.</p>" +
+            "<p>Nos passos intermédios (e nas soluções deste tutor) aparecem por vezes 4 ou 5 algarismos: " +
+            "é intencional, para conseguires seguir as contas e verificar o resultado. O arredondamento faz-se no fim.</p>" +
             "<p>Exemplo: <span class=\"math\">20 m ÷ 3,0 s = 6,666… m/s</span> → apresenta-se <span class=\"math\">6,7 m/s</span>.</p>"
         }
       ],

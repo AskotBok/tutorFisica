@@ -17,7 +17,9 @@ Cada capítulo segue sempre a mesma ordem:
 1. **Explicação** da matéria
 2. **Fórmulas úteis** (formulário do capítulo, com legenda de símbolos)
 3. **Exemplos resolvidos** passo a passo
-4. **Problemas para resolver**, com a **solução oculta** até clicares em “Revelar solução”
+4. **Problemas para resolver**, com **dicas progressivas** (que ferramentas → que equações), **verificação
+   numérica da resposta** e a **resolução completa** só quando a pedires
+5. **Autoavaliação** por problema: *acertei / quase / errei* e, se bloqueaste, em que fase
 
 Funcionalidades:
 
@@ -26,13 +28,17 @@ Funcionalidades:
 | Índice navegável com progresso por módulo | barra lateral / `#/indice` |
 | Pesquisa de capítulos, fórmulas e exercícios | campo no topo (atalho `/`) |
 | Formulário global com filtro | menu **Formulário** |
-| Marcar exercício como resolvido (guardado no browser) | botão em cada problema |
+| Duas dicas por exercício (geradas do formulário do capítulo; podem ser escritas à mão) | botões **Dica 1 / Dica 2** |
+| Verificação numérica da resposta (tolerância ≈ 2 %) | campo **Verifica a tua resposta** |
+| Autoavaliação *acertei / quase / errei* + fase de bloqueio (guardada no browser) | barra inferior de cada problema |
 | Tema claro/escuro (respeita o sistema) | botão ◐ |
 | Figuras (diagramas, gráficos e esquemas) desenhadas por código | junto à explicação e em exemplos/exercícios |
 | Navegação por teclado | `←` / `→` entre capítulos, `Esc` fecha menus |
 | Impressão com soluções visíveis | botão **Imprimir** no capítulo |
 
-O progresso é guardado em `localStorage` (chave `ff-tutor-progress-v1`). Podes apagá-lo em *Reiniciar progresso*, na barra lateral.
+O progresso é guardado em `localStorage` (chave `ff-tutor-progress-v1`), no formato
+`{ "capitulo::índice": { e: "acertei" | "quase" | "errei", b: "fase", t: timestamp } }`.
+A barra global conta apenas os **acertos**. Podes apagar tudo em *Reiniciar progresso*, na barra lateral.
 
 ---
 
@@ -46,6 +52,7 @@ tutor/
 │  └─ js/
 │     ├─ figures.js               ← figuras (SVG gerado por código)
 │     ├─ data/modulo0…7-*.js      ← conteúdo do curso (um ficheiro por módulo)
+│     ├─ data/respostas.js        ← chave de respostas numéricas (“Verifica a tua resposta”)
 │     └─ app.js                   ← router, render, progresso, busca, tema
 ├─ IMPLEMENTACAO.md               ← análise e plano por iterações
 └─ fontes/                        ← PDFs originais (não são usados em runtime)
@@ -95,6 +102,32 @@ Basta adicionar um objeto ao array `capitulos` do módulo respetivo em `assets/j
 
 Os campos `nivel` aceites são `"Básico"`, `"Intermédio"` e `"Avançado"` (controlam a cor da etiqueta).
 
+#### Resposta numérica (verificação automática)
+
+As respostas não ficam nos exercícios: vivem em [`assets/js/data/respostas.js`](./assets/js/data/respostas.js),
+com a chave `<id do capítulo>::<índice do exercício>` (índice começa em **0**):
+
+```js
+window.RESPOSTAS = {
+  "c4-3::0": [
+    { rot: "a", v: 1.60, u: "m/s²" },              // rótulo, valor, unidade
+    { rot: "F", v: 2.2, u: "N", tol: 0.01 }        // tolerância relativa opcional (default 2 %)
+  ]
+};
+```
+
+O campo aceita vírgula decimal, notação científica (`2,0 × 10^6`, `2e6`) e sinal negativo.
+Exercícios sem entrada simplesmente não mostram a caixa de verificação.
+
+#### Dicas por exercício (opcional)
+
+Por defeito, a *Dica 1* lista as ferramentas (nomes das fórmulas do capítulo) e a *Dica 2* mostra as
+expressões dessas fórmulas. Se quiseres uma dica específica, acrescenta ao exercício:
+
+```js
+dicas: ["<p>Começa por identificar as forças no bloco.</p>", "<p>Usa ΣF = ma nos dois eixos.</p>"]
+```
+
 ### 2. Notação matemática
 
 Não há MathJax/KaTeX: as fórmulas são HTML + CSS, para funcionar offline.
@@ -141,7 +174,8 @@ Para criar uma nova, acrescenta uma função a `FIG` que componha as primitivas 
 ## Verificação rápida
 
 Um script de validação (Node) confirma que todos os capítulos têm secções, fórmulas, exemplos e exercícios, que os `id`
-são únicos e que o HTML está balanceado. Exemplo de uso:
+são únicos, que o HTML está balanceado e que as chaves de `respostas.js` apontam para exercícios existentes, com
+valores numéricos válidos. Exemplo de uso:
 
 ```powershell
 node verificar.mjs
