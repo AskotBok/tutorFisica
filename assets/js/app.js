@@ -7,6 +7,7 @@
 
   var STORE_KEY = "ff-tutor-progress-v1";
   var DIAG_KEY = "ff-tutor-diag-v1";
+  var SUBJ_KEY = "ff-tutor-subject";
   var THEME_KEY = "ff-tutor-theme";
 
   // revisão espaçada: 1 dia (errei) · 3 dias (quase) · 3/7/21/60 (acertos consecutivos)
@@ -18,6 +19,7 @@
      --------------------------------------------------------- */
 
   var CURSO = window.CURSO || [];
+  var ALG = window.ALGEBRA || { modulos: [] };
   var RESPOSTAS = window.RESPOSTAS || {};
   var CONDICOES = window.CONDICOES || {};
   var CHECKPOINTS = window.CHECKPOINTS || {};
@@ -25,11 +27,52 @@
   var TREINO = window.TREINO || [];
   var GRAFICOS = window.GRAFICOS || [];
   var DIAG = window.DIAGNOSTICO || {};
+  var TREINO_ALG = window.TREINO_ALG || { procedimentos: [], vf: [] };
+
+  /* ---------------------------------------------------------
+     Disciplinas
+     --------------------------------------------------------- */
+
+  var CURSOS = {
+    fisica: {
+      id: "fisica",
+      curto: "Física",
+      nome: "Fundamentos de Física",
+      sub: "Tutor interativo",
+      modulos: CURSO,
+      aPreparar: []
+    },
+    algebra: {
+      id: "algebra",
+      curto: ALG.curto || "Álgebra Linear",
+      nome: ALG.nome || "Álgebra Linear e Geometria Analítica",
+      sub: ALG.sub || "Tutor interativo",
+      modulos: ALG.modulos || [],
+      aPreparar: ALG.aPreparar || []
+    }
+  };
+
+  function loadSubj() {
+    try { return localStorage.getItem(SUBJ_KEY) === "algebra" ? "algebra" : "fisica"; }
+    catch (e) { return "fisica"; }
+  }
+  function saveSubj() {
+    try { localStorage.setItem(SUBJ_KEY, currentSubj); } catch (e) { /* modo privado */ }
+  }
+
+  var currentSubj = loadSubj();
+
+  function subject() { return CURSOS[currentSubj] || CURSOS.fisica; }
+  function modsActivos() { return subject().modulos || []; }
+
+  function allMods() { return (CURSOS.fisica.modulos || []).concat(CURSOS.algebra.modulos || []); }
 
   var flat = [];
-  CURSO.forEach(function (mod) {
-    (mod.capitulos || []).forEach(function (cap, idx) {
-      flat.push({ mod: mod, cap: cap, index: flat.length, idxInMod: idx });
+  [CURSOS.fisica, CURSOS.algebra].forEach(function (c) {
+    (c.modulos || []).forEach(function (mod) {
+      (mod.capitulos || []).forEach(function (cap, idx) {
+        flat.push({ mod: mod, cap: cap, index: flat.length, idxInMod: idx, subj: c.id });
+      });
     });
   });
 
@@ -38,8 +81,22 @@
 
   function exId(capId, i) { return capId + "::" + i; }
 
-  var TOTAL_EX = flat.reduce(function (n, e) { return n + (e.cap.exercicios || []).length; }, 0);
-  var TOTAL_FORMULAS = flat.reduce(function (n, e) { return n + (e.cap.formulas || []).length; }, 0);
+  function flatDoSubj() {
+    return flat.filter(function (e) { return e.subj === currentSubj; });
+  }
+  function totalEx(subj) {
+    return flat.reduce(function (n, e) {
+      return e.subj === subj ? n + (e.cap.exercicios || []).length : n;
+    }, 0);
+  }
+  function totalFormulas(subj) {
+    return flat.reduce(function (n, e) {
+      return e.subj === subj ? n + (e.cap.formulas || []).length : n;
+    }, 0);
+  }
+
+  var TOTAL_EX = totalEx(currentSubj);
+  var TOTAL_FORMULAS = totalFormulas(currentSubj);
 
   /* ---------------------------------------------------------
      Progresso
@@ -73,8 +130,7 @@
 
   function stateOf(key) { return progress[key] || null; }
 
-  function chapterStats(cap) {
-    var exs = cap.exercicios || [];
+  function chapterStats(cap) {    var exs = cap.exercicios || [];
     var acertos = 0, rever = 0;
     exs.forEach(function (_, i) {
       var st = stateOf(exId(cap.id, i));
@@ -95,7 +151,9 @@
 
   function globalAcertos() {
     var n = 0;
-    flat.forEach(function (e) { n += chapterStats(e.cap).acertos; });
+    flat.forEach(function (e) {
+      if (e.subj === currentSubj) n += chapterStats(e.cap).acertos;
+    });
     return n;
   }
 
@@ -144,14 +202,22 @@
     return st.e === "acertei" ? "última vez: acertei" : st.e === "quase" ? "última vez: quase" : "última vez: errei";
   }
 
-  function blockOptions(cur) {
-    var opts = [
-      ["", "Onde bloqueaste? (opcional)"],
-      ["principio", "Não sabia que princípio usar"],
-      ["equacoes", "Montar as equações / diagrama"],
-      ["contas", "Contas e álgebra"],
-      ["interpretacao", "Interpretar o resultado / unidades"]
-    ];
+  function blockOptions(cur, isAlg) {
+    var opts = isAlg
+      ? [
+        ["", "Onde bloqueaste? (opcional)"],
+        ["metodo", "Não sabia que método usar"],
+        ["montagem", "Pôr o problema em matrizes / escolher incógnitas"],
+        ["contas", "Contas: sinais e aritmética"],
+        ["conclusao", "Concluir ou justificar o resultado"]
+      ]
+      : [
+        ["", "Onde bloqueaste? (opcional)"],
+        ["principio", "Não sabia que princípio usar"],
+        ["equacoes", "Montar as equações / diagrama"],
+        ["contas", "Contas e álgebra"],
+        ["interpretacao", "Interpretar o resultado / unidades"]
+      ];
     return opts.map(function (o) {
       return '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + '>' + o[1] + '</option>';
     }).join("");
@@ -311,12 +377,12 @@
      --------------------------------------------------------- */
 
   var expanded = {};
-  CURSO.forEach(function (m) { expanded[m.id] = true; });
+  allMods().forEach(function (m) { expanded[m.id] = true; });
 
   function renderNav() {
     var nav = el("indice-nav");
     if (!nav) return;
-    var html = CURSO.map(function (mod) {
+    var html = modsActivos().map(function (mod) {
       var st = moduleStats(mod);
       var countCls = st.total && st.acertos === st.total ? "mod-count is-done" : "mod-count";
       var items = (mod.capitulos || []).map(function (cap) {
@@ -353,12 +419,13 @@
   }
 
   function updateProgressUI() {
+    var tot = totalEx(currentSubj);
     var g = globalAcertos();
     var bar = el("global-bar"), label = el("global-label");
-    if (bar) bar.style.width = pct(g, TOTAL_EX) + "%";
+    if (bar) bar.style.width = pct(g, tot) + "%";
     if (label) {
-      label.textContent = pct(g, TOTAL_EX) + "%";
-      label.title = g + " de " + TOTAL_EX + " exercícios certos";
+      label.textContent = pct(g, tot) + "%";
+      label.title = g + " de " + tot + " exercícios certos";
     }
     var due = dueList().length;
     var badge = el("due-badge"), sideDue = el("sidebar-due");
@@ -408,9 +475,107 @@
      Vista: página inicial (índice)
      --------------------------------------------------------- */
 
+  /* ---------------------------------------------------------
+     Competências (por etiqueta) e perfil de erros
+     --------------------------------------------------------- */
+
+  var MOTIVOS = [
+    ["metodo", "Não sabia que método usar", "volta às <b>Dicas 1</b> e ao <a href=\"#/treino\">treino «Próximo passo»</a>"],
+    ["principio", "Não sabia que princípio usar", "revê as condições de aplicação no formulário do capítulo"],
+    ["montagem", "Pôr o problema em matrizes", "lê o exemplo resolvido antes de tentar; escreve dados e incógnitas"],
+    ["equacoes", "Montar as equações / diagrama", "treina o diagrama de corpo livre com feedback"],
+    ["contas", "Contas e sinais", "usa o <a href=\"#/treino/fluencia\">treino de Fluência</a> (determinantes e operações)"],
+    ["interpretacao", "Interpretar o resultado / unidades", "confirma ordem de grandeza e unidades antes de fechar"],
+    ["conclusao", "Concluir ou justificar", "passa pela lista <b>Confirma tu mesmo</b> e pelo botão <b>Justificar</b>"]
+  ];
+
+  function errorProfile() {
+    var out = [], total = 0;
+    MOTIVOS.forEach(function (m) {
+      var n = 0;
+      flatDoSubj().forEach(function (entry) {
+        (entry.cap.exercicios || []).forEach(function (_, i) {
+          var st = stateOf(exId(entry.cap.id, i));
+          if (st && st.b === m[0]) n++;
+        });
+      });
+      if (n) { out.push({ id: m[0], rotulo: m[1], dica: m[2], n: n }); total += n; }
+    });
+    out.sort(function (a, b) { return b.n - a.n; });
+    return { lista: out, total: total };
+  }
+
+  function compStats() {
+    var map = {};
+    flatDoSubj().forEach(function (entry) {
+      var cap = entry.cap;
+      (cap.exercicios || []).forEach(function (_, i) {
+        var key = exId(cap.id, i);
+        var st = stateOf(key);
+        (TAGS[key] || []).forEach(function (t) {
+          if (!map[t]) map[t] = { t: t, total: 0, ok: 0, rev: 0, caps: [] };
+          map[t].total++;
+          if (st && st.e === "acertei") map[t].ok++;
+          else if (st && st.e) map[t].rev++;
+          if (map[t].caps.indexOf(cap.id) === -1) map[t].caps.push(cap.id);
+        });
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .filter(function (g) { return g.total >= 2; })
+      .sort(function (a, b) {
+        return (a.ok / a.total) - (b.ok / b.total) || b.total - a.total || a.t.localeCompare(b.t);
+      });
+  }
+
+  function viewCompetencias() {
+    var grupos = compStats();
+    var comPratica = grupos.filter(function (g) { return g.ok + g.rev > 0; });
+    var semPratica = grupos.filter(function (g) { return g.ok + g.rev === 0; });
+    var solidas = comPratica.filter(function (g) { return g.ok === g.total; }).length;
+    var frageis = comPratica.filter(function (g) { return g.ok / g.total < 0.5; }).length;
+
+    function card(g) {
+      var pct = Math.round((g.ok / g.total) * 100);
+      var cls = pct === 100 ? "is-ok" : (pct >= 50 ? "is-mid" : "is-low");
+      var links = g.caps.slice(0, 3).map(function (id) {
+        var e = byId[id];
+        return e ? '<a href="#/capitulo/' + id + '">' + esc(e.cap.numero + " " + e.cap.titulo) + '</a>' : "";
+      }).join(" · ");
+      return '<div class="comp ' + cls + '">' +
+        '<div class="comp-head"><span class="comp-tag">' + esc(g.t) + '</span>' +
+        '<span class="comp-num">' + g.ok + "/" + g.total + " · " + pct + "%</span></div>" +
+        '<div class="comp-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<p class="comp-caps">' + links + '</p>' +
+        '</div>';
+    }
+
+    var restantes = semPratica.map(function (g) {
+      return '<span class="comp-chip">' + esc(g.t) + ' <b>' + g.total + '</b></span>';
+    }).join("");
+
+    return '<div class="page-eyebrow">Progresso</div>' +
+      '<h1>Competências</h1>' +
+      '<p class="lead">O progresso por capítulo diz <em>quanto</em> fizeste; este mapa diz <em>o que</em> já dominas. ' +
+      'Cada linha agrupa os exercícios com a mesma etiqueta (o tipo de tarefa) da disciplina ativa.</p>' +
+      '<div class="callout tip"><span class="ci" aria-hidden="true">◎</span><div><p><strong>Como ler:</strong> ' +
+      (comPratica.length
+        ? solidas + ' competência(s) a 100 % e ' + frageis + ' abaixo de 50 % entre as ' + comPratica.length +
+          ' em que já praticaste. Começa pelas de baixo — são as que mais aparecem nos testes.'
+        : 'ainda não marcaste exercícios suficientes. Avalia alguns (acertei / quase / errei) e volta aqui.') +
+      '</p></div></div>' +
+      (comPratica.length
+        ? '<div class="comp-grid">' + comPratica.map(card).join("") + '</div>'
+        : '<p>Marca alguns exercícios como «acertei / quase / errei» para veres este mapa preenchido.</p>') +
+      (semPratica.length
+        ? '<details class="comp-more"><summary>As restantes ' + semPratica.length +
+          ' competências (ainda sem prática)</summary><div class="comp-chips">' + restantes + '</div></details>'
+        : "");
+  }
+
   function viewHome() {
     var due = dueList();
-    var cards = CURSO.map(function (mod) {
+    var cards = modsActivos().map(function (mod) {
       var st = moduleStats(mod);
       var items = (mod.capitulos || []).map(function (cap) {
         var cs = chapterStats(cap);
@@ -435,36 +600,99 @@
         '</div></section>';
     }).join("");
 
+    var sub = subject();
+    var mods = modsActivos();
+    var isAlg = sub.id === "algebra";
+    var heroTitle = isAlg ? "Álgebra Linear" : "Fundamentos de Física";
+    var heroText = isAlg
+      ? "Lições curtas com a mesma estrutura do curso de Física: explicação → resultados → exemplos resolvidos → " +
+        "exercícios das aulas TP, com resolução passo a passo e dicas progressivas."
+      : "Lições curtas, formulário essencial e problemas com resolução passo a passo. " +
+        "Cada capítulo segue sempre a mesma ordem: explicação → fórmulas → exemplos resolvidos → problemas.";
+
     return '<div class="hero">' +
-      '<h1>Fundamentos de Física</h1>' +
-      '<p>Lições curtas, formulário essencial e problemas com resolução passo a passo. ' +
-      'Cada capítulo segue sempre a mesma ordem: <strong>explicação → fórmulas → exemplos resolvidos → problemas</strong>.</p>' +
+      '<h1>' + heroTitle + '</h1>' +
+      '<p>' + heroText + '</p>' +
       '<div class="hero-stats">' +
-      '<div><b>' + CURSO.length + '</b><span>módulos</span></div>' +
-      '<div><b>' + flat.length + '</b><span>capítulos</span></div>' +
-      '<div><b>' + TOTAL_EX + '</b><span>problemas</span></div>' +
-      '<div><b>' + TOTAL_FORMULAS + '</b><span>fórmulas</span></div>' +
+      '<div><b>' + mods.length + '</b><span>módulos</span></div>' +
+      '<div><b>' + flatDoSubj().length + '</b><span>capítulos</span></div>' +
+      '<div><b>' + totalEx(currentSubj) + '</b><span>' + (isAlg ? "exercícios" : "problemas") + '</span></div>' +
+      '<div><b>' + totalFormulas(currentSubj) + '</b><span>' + (isAlg ? "resultados" : "fórmulas") + '</span></div>' +
       '</div></div>' +
 
       '<div class="callout key"><span class="ci" aria-hidden="true">〽</span><div>' +
-      '<p><strong>Como usar.</strong> Escolhe um capítulo no índice, lê a explicação e as fórmulas, ' +
-      'acompanha o exemplo resolvido e tenta os problemas <em>antes</em> de abrir a resolução — tens duas dicas ' +
-      'progressivas se te bloqueares. No fim, diz como correu (acertei / quase / errei).</p></div></div>' +
+      '<p><strong>Como usar.</strong> Escolhe um capítulo no índice, lê a explicação e os resultados, ' +
+      'acompanha o exemplo resolvido e tenta os exercícios <em>antes</em> de abrir a resolução — tens ' +
+      (isAlg
+        ? "três dicas progressivas (o que reconhecer → como montar → onde se erra) e, no fim, a lista " +
+          "<em>Confirma tu mesmo</em> para validares a resposta antes de a dares por terminada. "
+        : "duas dicas progressivas se te bloqueares. ") +
+      'No fim, diz como correu (acertei / quase / errei).</p></div></div>' +
 
       (due.length ? '<div class="callout tip"><span class="ci" aria-hidden="true">↻</span><div>' +
         '<p><strong>Revisão de hoje:</strong> ' + due.length +
-        (due.length === 1 ? " problema está" : " problemas estão") + ' a vencer. ' +
+        (due.length === 1 ? " exercício está" : " exercícios estão") + ' a vencer. ' +
         '<a href="#/revisao">Abrir a revisão espaçada →</a></p></div></div>' : "") +
 
       '<div class="callout tip"><span class="ci" aria-hidden="true">◎</span><div>' +
-      '<p><strong>Diagnóstico por módulo:</strong> ' + (Object.keys(diagRes).length
-        ? Object.keys(diagRes).length + " de " + Object.keys(DIAG).length + " módulos já avaliados."
+      '<p><strong>Diagnóstico por módulo:</strong> ' + (diagFeitosDoSubj()
+        ? diagFeitosDoSubj() + " de " + diagModsDoSubj() + " módulos já avaliados."
         : "cinco minutos de perguntas conceptuais mostram-te onde começar.") +
       ' <a href="#/diagnostico">Ver o diagnóstico →</a></p></div></div>' +
 
+      '<div class="callout tip"><span class="ci" aria-hidden="true">◍</span><div>' +
+      '<p><strong>Competências:</strong> o progresso diz quanto fizeste; o mapa por competência diz o que já ' +
+      'dominas. <a href="#/competencias">Ver competências →</a></p></div></div>' +
+
+      erroPerfilHtml() +
+
       '<h2>Índice do curso</h2>' + cards +
+      pendentesHtml() +
       '<p style="margin-top:22px;color:var(--muted);font-size:13px">' +
       'Estás a ver o índice completo. Também podes usar o <a href="#/formulario">formulário global</a> ou a pesquisa no topo.</p>';
+  }
+
+  function erroPerfilHtml() {
+    var p = errorProfile();
+    if (p.total < 3) return "";
+    var rows = p.lista.map(function (m) {
+      var w = Math.round((m.n / p.total) * 100);
+      return '<li><span class="err-name">' + esc(m.rotulo) + '</span>' +
+        '<span class="err-bar"><i style="width:' + w + '%"></i></span>' +
+        '<span class="err-n">' + m.n + '</span></li>';
+    }).join("");
+    var top = p.lista[0];
+    return '<section class="err-profile">' +
+      '<h2>Onde é que os teus erros se concentram</h2>' +
+      '<p class="err-lead">Sempre que marcas «quase» ou «errei» podes dizer <em>onde</em> bloqueaste. ' +
+      'Com ' + p.total + ' respostas registadas, o padrão é este:</p>' +
+      '<ul class="err-list">' + rows + '</ul>' +
+      '<p class="err-tip"><strong>Próximo passo:</strong> o erro mais frequente é «' + esc(top.rotulo.toLowerCase()) +
+      '» — ' + top.dica + '.</p>' +
+      '</section>';
+  }
+
+  function diagModsDoSubj() {
+    return modsActivos().filter(function (m) { return (DIAG[m.id] || []).length; }).length;
+  }
+  function diagFeitosDoSubj() {
+    return modsActivos().filter(function (m) { return !!diagRes[m.id]; }).length;
+  }
+
+  function pendentesHtml() {    var lista = subject().aPreparar || [];
+    if (!lista.length) return "";
+    var items = lista.map(function (p) {
+      return '<li><span class="num">' + esc(p.numero) + '</span>' +
+        '<span><span>' + esc(p.titulo) + '</span>' +
+        '<span class="desc">' + esc((p.capitulos || []).join(" · ")) + '</span></span>' +
+        '<span class="status" style="color:var(--muted)">em preparação</span></li>';
+    }).join("");
+    return '<section class="module-card is-pending">' +
+      '<div class="module-head">' +
+      '<div class="module-ico" aria-hidden="true">⋯</div>' +
+      '<div><h2>Módulos em preparação</h2>' +
+      '<p>Estes módulos ainda não têm conteúdo escrito — a estrutura do programa já está definida.</p></div>' +
+      '</div><ul class="chapter-list">' + items + '</ul></section>';
   }
 
   /* ---------------------------------------------------------
@@ -510,13 +738,40 @@
       '</div>';
   }
 
-  function hintBlocks(cap, ex) {
+  function hintBlocks(cap, ex, i) {
+    var isAlg = cap.id.charAt(0) === "a";
     var custom = ex.dicas || [];
+    var guide = isAlg
+      ? ((window.DICAS_ALG || {})[cap.id + "::" + i] || (window.DICAS_ALG || {})[cap.id] || {})
+      : {};
     var names = [];
     (cap.formulas || []).forEach(function (f) {
       var n = stripHtml(f.nome);
       if (n && names.indexOf(n) === -1) names.push(n);
     });
+
+    if (isAlg) {
+      return [
+        {
+          t: "o que reconhecer",
+          html: custom[0] || guide.r || ("<p><strong>Que reconhecer?</strong> Este capítulo dá-te: " +
+            names.slice(0, 8).map(esc).join(" · ") + ". Escreve primeiro o que é dado e o que é pedido.</p>")
+        },
+        {
+          t: "como montar",
+          html: custom[1] || guide.m || ((cap.formulas || []).length
+            ? "<p><strong>Como montar?</strong> Escolhe entre estes resultados o que liga os dados ao pedido:</p><ul>" +
+              cap.formulas.slice(0, 8).map(function (f) { return "<li>" + f.expr + "</li>"; }).join("") + "</ul>"
+            : "<p><strong>Como montar?</strong> Escreve a matriz ou o sistema que traduz o enunciado e só depois opera.</p>")
+        },
+        {
+          t: "onde se erra",
+          html: custom[2] || guide.e || ("<p><strong>Onde se erra:</strong> decidir <em>o que</em> vais calcular " +
+            "(espetro? característica? base?) antes de pegar nas contas — é aí que se perde mais tempo.</p>")
+        }
+      ];
+    }
+
     var h1 = custom[0] || (names.length
       ? "<p><strong>Que ferramentas?</strong> Este capítulo dá-te: " + names.slice(0, 8).map(esc).join(" · ") +
         ". Escreve primeiro o que é dado e o que é pedido, em unidades SI.</p>"
@@ -527,14 +782,23 @@
         cap.formulas.slice(0, 8).map(function (f) { return "<li>" + f.expr + "</li>"; }).join("") + "</ul>"
       : "<p><strong>Plano:</strong> identifica o princípio em jogo, escreve a relação de partida, substitui os " +
         "dados e resolve para a incógnita. Só depois compares com a resolução.</p>");
-    return { h1: h1, h2: h2 };
+    return [{ t: "que ferramentas usar", html: h1 }, { t: "com que equações", html: h2 }];
   }
 
   function renderExercise(cap, ex, i) {
     var key = exId(cap.id, i);
     var st = stateOf(key);
     var anchor = "ex-" + cap.id + "-" + i;
-    var hints = hintBlocks(cap, ex);
+    var hints = hintBlocks(cap, ex, i);
+    var hintHtml = hints.map(function (h, k) {
+      return '<div class="hint" id="' + anchor + '-h' + (k + 1) + '" hidden>' +
+        '<div class="hint-head">💡 Dica ' + (k + 1) + ' — ' + h.t + '</div>' + h.html + '</div>';
+    }).join("");
+    var hintBtns = hints.map(function (h, k) {
+      return '<button type="button" class="btn btn-ghost js-hint" aria-expanded="false" ' +
+        'aria-controls="' + anchor + '-h' + (k + 1) + '" data-label="Dica ' + (k + 1) + '">' +
+        '<span class="ico" aria-hidden="true">💡</span><span class="lbl">Dica ' + (k + 1) + '</span></button>';
+    }).join("");
     var resp = RESPOSTAS[key];
     var tags = TAGS[key] || [];
     var tagHtml = tags.length
@@ -546,7 +810,8 @@
     var check = "";
     if (resp && resp.length) {
       check = '<div class="exercise-check">' +
-        '<p class="check-title">Verifica a tua resposta <span>(tolerância ≈ 2 %)</span></p>' +
+        '<p class="check-title">' + (cap.id.charAt(0) === "a" ? "Verifica os valores numéricos" : "Verifica a tua resposta") +
+        ' <span>(tolerância ≈ 2 %)</span></p>' +
         '<div class="check-grid">' +
         resp.map(function (r, k) {
           var id = anchor + "-in-" + k;
@@ -565,6 +830,29 @@
         '</div>';
     }
 
+    var isAlgEx = cap.id.charAt(0) === "a";
+    var confirmList = isAlgEx
+      ? ((window.CONFIRMA_ALG || {})[key] || (window.CONFIRMA_ALG || {})[cap.id])
+      : null;
+    var confirmHtml = (confirmList && confirmList.length)
+      ? '<div class="confirm-box"><p class="confirm-title"><span aria-hidden="true">✓</span> Confirma tu mesmo</p>' +
+        '<ul class="confirm-list">' + confirmList.map(function (c) { return "<li>" + c + "</li>"; }).join("") +
+        '</ul></div>'
+      : "";
+    var just = isAlgEx ? (window.JUSTIFICA_ALG || {})[key] : null;
+    var justHtml = just
+      ? '<div class="hint hint-just" id="' + anchor + '-j" hidden>' +
+        '<div class="hint-head">⚖ Como se justifica</div><ol class="steps">' +
+        (just.passos || []).map(function (p) { return "<li>" + p + "</li>"; }).join("") + '</ol>' +
+        (just.armadilha ? '<p class="just-arm"><strong>Armadilha:</strong> ' + just.armadilha + '</p>' : '') +
+        '</div>'
+      : "";
+    var justBtn = just
+      ? '<button type="button" class="btn btn-ghost js-hint" aria-expanded="false" aria-controls="' + anchor +
+        '-j" data-label="Justificação"><span class="ico" aria-hidden="true">⚖</span>' +
+        '<span class="lbl">Justificar</span></button>'
+      : "";
+
     return '<article class="exercise' + (st && st.e === "acertei" ? " is-solved" : "") +
       (st && st.e !== "acertei" ? " is-rever" : "") + '" id="' + anchor + '" data-key="' + key + '">' +
       '<div class="exercise-head">' +
@@ -575,18 +863,12 @@
       '<div class="exercise-body">' + ex.enunciado + '</div>' +
       (ex.figura || "") +
       tagHtml +
-      '<div class="exercise-hints">' +
-      '<div class="hint" id="' + anchor + '-h1" hidden><div class="hint-head">💡 Dica 1 — que ferramentas usar</div>' + hints.h1 + '</div>' +
-      '<div class="hint" id="' + anchor + '-h2" hidden><div class="hint-head">💡 Dica 2 — com que equações</div>' + hints.h2 + '</div>' +
-      '</div>' +
-      '<div class="exercise-actions">' +
-      '<button type="button" class="btn btn-ghost js-hint" aria-expanded="false" aria-controls="' + anchor + '-h1" data-label="Dica 1">' +
-      '<span class="ico" aria-hidden="true">💡</span><span class="lbl">Dica 1</span></button>' +
-      '<button type="button" class="btn btn-ghost js-hint" aria-expanded="false" aria-controls="' + anchor + '-h2" data-label="Dica 2">' +
-      '<span class="ico" aria-hidden="true">💡</span><span class="lbl">Dica 2</span></button>' +
+      '<div class="exercise-hints">' + hintHtml + justHtml + '</div>' +
+      '<div class="exercise-actions">' + hintBtns + justBtn +
       '<button type="button" class="btn btn-primary js-reveal" aria-expanded="false" aria-controls="' + anchor + '-sol">' +
       '<span class="ico" aria-hidden="true">👁</span><span class="lbl">Resolução</span></button>' +
       '</div>' +
+      confirmHtml +
       check +
       '<div class="solution" id="' + anchor + '-sol" hidden>' +
       '<div class="sol-head"><span aria-hidden="true">✔</span> Resolução</div>' +
@@ -600,7 +882,7 @@
       '<button type="button" class="self-btn" data-e="errei" aria-pressed="' + (st && st.e === "errei" ? "true" : "false") + '">✗ Errei</button>' +
       '</div>' +
       '<select class="self-block" aria-label="Onde bloqueaste"' + (st && st.e !== "acertei" ? "" : " hidden") + '>' +
-      blockOptions(st && st.b) +
+      blockOptions(st && st.b, cap.id.charAt(0) === "a") +
       '</select>' +
       '</div>' +
       '</article>';
@@ -609,12 +891,13 @@
   function viewChapter(entry, anchor) {
     var mod = entry.mod, cap = entry.cap;
     var exs = cap.exercicios || [];
+    var isAlg = entry.subj === "algebra";
 
     var tocLinks =
       '<li><a href="#explicacao">Explicação</a></li>' +
-      (cap.formulas && cap.formulas.length ? '<li><a href="#formulas">Fórmulas</a></li>' : "") +
+      (cap.formulas && cap.formulas.length ? '<li><a href="#formulas">' + (isAlg ? "Resultados" : "Fórmulas") + '</a></li>' : "") +
       (cap.exemplos && cap.exemplos.length ? '<li><a href="#exemplos">Exemplos</a></li>' : "") +
-      (exs.length ? '<li><a href="#exercicios">Problemas (' + exs.length + ')</a></li>' : "");
+      (exs.length ? '<li><a href="#exercicios">' + (isAlg ? "Exercícios" : "Problemas") + ' (' + exs.length + ')</a></li>' : "");
 
     var secoes = (cap.secoes || []).map(function (s, i) {
       return '<div class="section-block" id="sec-' + i + '">' +
@@ -623,8 +906,9 @@
     }).join("");
 
     var formulas = (cap.formulas && cap.formulas.length)
-      ? '<h2 id="formulas">Fórmulas úteis</h2>' +
-        '<div class="formula-box"><div class="fb-head"><span aria-hidden="true">∑</span> Formulário do capítulo</div>' +
+      ? '<h2 id="formulas">' + (isAlg ? "Resultados úteis" : "Fórmulas úteis") + '</h2>' +
+        '<div class="formula-box"><div class="fb-head"><span aria-hidden="true">∑</span> ' +
+        (isAlg ? "Resultados do capítulo" : "Formulário do capítulo") + '</div>' +
         cap.formulas.map(function (f, i) { return formulaRow(f, cap.id, i); }).join("") + '</div>'
       : "";
 
@@ -633,17 +917,25 @@
       : "";
 
     var exercises = exs.length
-      ? '<div class="exercises-head"><h2 id="exercicios">Problemas para resolver</h2>' +
+      ? '<div class="exercises-head"><h2 id="exercicios">' + (isAlg ? "Exercícios" : "Problemas para resolver") + '</h2>' +
         '<span class="exercises-progress" id="cap-progress">' + progressLabel(chapterStats(cap)) + '</span></div>' +
         '<p style="color:var(--muted);font-size:13.5px;margin-top:0">' +
-        'Tenta resolver no papel antes de abrir a resolução: usa <strong>Dica 1</strong> (que ferramentas) e ' +
-        '<strong>Dica 2</strong> (que equações) só se precisares. Apresenta o resultado final com 3 algarismos ' +
-        'significativos — as soluções mostram mais algarismos nos passos intermédios para poderes verificar as contas.</p>' +
+        (isAlg
+          ? 'Tenta resolver no papel antes de abrir a resolução: as dicas vão por três níveis — ' +
+            '<strong>Dica 1</strong> (o que reconhecer), <strong>Dica 2</strong> (como montar) e ' +
+            '<strong>Dica 3</strong> (onde se erra). Nos exercícios de verdadeiro/falso, um ' +
+            '<em>contraexemplo</em> vale tanto como uma demonstração.'
+          : 'Tenta resolver no papel antes de abrir a resolução: usa <strong>Dica 1</strong> (que ferramentas) e ' +
+            '<strong>Dica 2</strong> (que equações) só se precisares. Apresenta o resultado final com 3 algarismos ' +
+            'significativos — as soluções mostram mais algarismos nos passos intermédios para poderes verificar as contas.') +
+        '</p>' +
         exs.map(function (ex, i) { return renderExercise(cap, ex, i); }).join("")
       : "";
 
-    var prev = flat[entry.index - 1];
-    var next = flat[entry.index + 1];
+    var sameSubj = flat.filter(function (e) { return e.subj === entry.subj; });
+    var pos = sameSubj.indexOf(entry);
+    var prev = pos > 0 ? sameSubj[pos - 1] : null;
+    var next = pos >= 0 && pos < sameSubj.length - 1 ? sameSubj[pos + 1] : null;
     var pager = '<nav class="pager" aria-label="Navegação entre capítulos">' +
       (prev ? '<a href="#/capitulo/' + prev.cap.id + '"><span class="dir">← Anterior</span>' +
         '<span class="t">' + esc(prev.cap.numero + " " + prev.cap.titulo) + '</span></a>'
@@ -744,6 +1036,7 @@
   }
 
   function viewTreino(tab) {
+    if (currentSubj === "algebra") return viewTreinoAlg(tab);
     var isGraf = tab === "graficos";
     var tabs = '<div class="tabs">' +
       '<a class="tab' + (isGraf ? "" : " is-active") + '" href="#/treino"' +
@@ -883,6 +1176,416 @@
   }
 
   /* ---------------------------------------------------------
+     Treino de álgebra: procedimentos e verdadeiro/falso
+     --------------------------------------------------------- */
+
+  function algTabs(tab) {
+    var items = [
+      ["passos", "#/treino", "Próximo passo"],
+      ["vf", "#/treino/vf", "Verdadeiro ou falso"],
+      ["fluencia", "#/treino/fluencia", "Fluência"],
+      ["gauss", "#/treino/gauss", "Escalonar"]
+    ];
+    var cur = ["vf", "fluencia", "gauss"].indexOf(tab) === -1 ? "passos" : tab;
+    return '<div class="tabs">' + items.map(function (t) {
+      return '<a class="tab' + (cur === t[0] ? " is-active" : "") + '" href="' + t[1] + '"' +
+        (cur === t[0] ? ' aria-current="page"' : "") + '>' + t[2] + '</a>';
+    }).join("") + '</div>';
+  }
+
+  var gaussSess = null;
+  var drillSess = null;
+
+  function fmtNum(v) {
+    var r = Math.round(v * 1000) / 1000;
+    if (Math.abs(r - Math.round(r)) < 1e-9) return String(Math.round(r));
+    return String(r);
+  }
+
+  function aplicaPasso(m, p) {
+    var out = m.map(function (r) { return r.slice(); });
+    if (p.tipo === "troca") {
+      var t = out[p.alvo]; out[p.alvo] = out[p.fonte]; out[p.fonte] = t;
+    } else if (p.tipo === "escala") {
+      out[p.alvo] = out[p.alvo].map(function (v) { return v * p.k; });
+    } else {
+      out[p.alvo] = out[p.alvo].map(function (v, i) { return v + p.k * out[p.fonte][i]; });
+    }
+    return out;
+  }
+
+  function matNum(m) {
+    return MAT(m.map(function (r) { return r.map(fmtNum); }));
+  }
+
+  function carregar(m) {
+    return m.filter(function (r) {
+      return r.some(function (v) { return Math.abs(v) > 1e-9; });
+    }).length;
+  }
+
+  function viewGauss() {
+    var ex = window.GAUSS_ALG || [];
+    var cards = ex.map(function (e) {
+      return '<button type="button" class="drill-card" data-gauss="' + esc(e.id) + '">' +
+        '<strong>' + esc(e.titulo) + '</strong><span>' + esc(e.nota) + '</span></button>';
+    }).join("");
+    return '<div class="page-eyebrow">Treino</div>' +
+      '<h1>Escalonar passo a passo</h1>' +
+      '<p class="lead">A matriz avança à medida que escolhes a operação elementar certa. No fim lê-se a ' +
+      'característica — e é isso que decide tudo nos sistemas.</p>' +
+      algTabs("gauss") +
+      '<div class="callout tip"><span class="ci" aria-hidden="true">▤</span><div><p><strong>Ordem de trabalho:</strong> ' +
+      'um pivô por coluna, da esquerda para a direita; normaliza-se o pivô (tipo II), eliminam-se os de baixo ' +
+      '(tipo III) e só no fim se sobe. Se a entrada da vez for 0, troca-se de linha (tipo I).</p></div></div>' +
+      '<div class="drill-grid" id="gauss-grid">' + cards + '</div>' +
+      '<div id="gauss-area" hidden></div>';
+  }
+
+  function wireGauss() {
+    var ex = window.GAUSS_ALG || [];
+    var grid = el("gauss-grid");
+    var area = el("gauss-area");
+    if (!grid || !area) return;
+
+    function porId(id) {
+      for (var k = 0; k < ex.length; k++) if (ex[k].id === id) return ex[k];
+      return null;
+    }
+
+    function sair() {
+      gaussSess = null;
+      grid.hidden = false;
+      area.hidden = true;
+      area.innerHTML = "";
+    }
+
+    function fim() {
+      var s = gaussSess;
+      var k = carregar(s.m);
+      area.innerHTML = '<div class="drill-head"><b>' + esc(s.e.titulo) + '</b>' +
+        '<button type="button" class="btn btn-ghost" id="gauss-sair">Mudar</button></div>' +
+        '<div class="drill-summary"><p class="drill-score">Forma de escada obtida</p>' +
+        '<p class="gauss-final">' + matNum(s.m) + '</p>' +
+        '<p><strong>car(A) = ' + k + '</strong> — ' + k + ' pivôs, logo ' + k + ' linhas independentes ' +
+        (k < s.m.length ? '(há linhas dependentes).' : '(sistema possível e determinado, se for quadrado).') + '</p>' +
+        '<button type="button" class="btn btn-primary" id="gauss-again">Repetir do início</button></div>';
+      el("gauss-sair").addEventListener("click", sair);
+      el("gauss-again").addEventListener("click", function () { comecar(s.e.id); });
+    }
+
+    function passo() {
+      var s = gaussSess;
+      var p = s.e.passos[s.i];
+      var feitos = s.e.passos.slice(0, s.i).map(function (x) {
+        return '<li>' + x.op + ' <span aria-hidden="true">✓</span></li>';
+      }).join("");
+      var erradas = (s.e.erradas || []).filter(function (o) { return o !== p.op; });
+      var opts = [{ t: p.op, ok: true }].concat(erradas.map(function (o) { return { t: o, ok: false }; }));
+      for (var i = opts.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)), tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
+      }
+
+      area.innerHTML = '<div class="drill-head"><div><b>' + esc(s.e.titulo) + '</b>' +
+        '<span class="drill-count">passo ' + (s.i + 1) + ' de ' + s.e.passos.length + '</span></div>' +
+        '<button type="button" class="btn btn-ghost" id="gauss-sair">Mudar</button></div>' +
+        (feitos ? '<ol class="gauss-done">' + feitos + '</ol>' : "") +
+        '<p class="gauss-mat">' + matNum(s.m) + '</p>' +
+        '<article class="trainer"><p class="trainer-q">Qual é a operação que faz sentido <em>agora</em>?</p>' +
+        '<div class="gr-opts" role="group" aria-label="Escolhe a operação">' +
+        opts.map(function (o, k) {
+          return '<button type="button" class="gr-opt" data-i="' + k + '" data-ok="' + (o.ok ? "1" : "0") + '">' +
+            o.t + '</button>';
+        }).join("") + '</div>' +
+        '<p class="tr-fb" aria-live="polite"></p>' +
+        '<div class="trainer-exp" hidden><b>Porquê</b> ' + p.porque + '</div>' +
+        '<div class="drill-foot"><button type="button" class="btn btn-primary" id="gauss-next" hidden>' +
+        (s.i + 1 === s.e.passos.length ? "Ver resultado" : "Continuar") + '</button></div></article>';
+
+      el("gauss-sair").addEventListener("click", sair);
+      var card = qs(".trainer", area);
+      var fb = qs(".tr-fb", card);
+      var next = el("gauss-next");
+
+      qsa(".gr-opt", card).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          if (btn.getAttribute("data-ok") === "1") {
+            btn.classList.add("is-right");
+            fb.textContent = "✓ É essa.";
+            fb.className = "tr-fb ok";
+            qsa(".gr-opt", card).forEach(function (b) { b.disabled = true; });
+            qs(".trainer-exp", card).hidden = false;
+            card.classList.add("is-ok");
+            s.m = aplicaPasso(s.m, p);
+            next.hidden = false;
+            next.focus();
+          } else {
+            btn.classList.add("is-wrong");
+            fb.textContent = "Não. Olha para a primeira coluna que ainda não está resolvida.";
+            fb.className = "tr-fb no";
+          }
+        });
+      });
+
+      next.addEventListener("click", function () {
+        s.i++;
+        if (s.i >= s.e.passos.length) fim();
+        else passo();
+      });
+    }
+
+    function comecar(id) {
+      var e = porId(id);
+      if (!e) return;
+      gaussSess = { e: e, m: e.matriz.map(function (r) { return r.slice(); }), i: 0 };
+      grid.hidden = true;
+      area.hidden = false;
+      passo();
+    }
+
+    qsa(".drill-card", grid).forEach(function (b) {
+      b.addEventListener("click", function () { comecar(b.getAttribute("data-gauss")); });
+    });
+  }
+
+  function viewFluencia() {
+    var drills = window.DRILLS_ALG || [];
+    var cards = drills.map(function (d) {
+      return '<button type="button" class="drill-card" data-drill="' + esc(d.id) + '">' +
+        '<strong>' + esc(d.nome) + '</strong><span>' + esc(d.descricao) + '</span></button>';
+    }).join("");
+    return '<div class="page-eyebrow">Treino</div>' +
+      '<h1>Fluência</h1>' +
+      '<p class="lead">Contas curtas, geradas de novo a cada tentativa. O objetivo não é pensar muito: é fazer ' +
+      'tantas que o sinal e a ordem das operações deixem de ser um problema.</p>' +
+      algTabs("fluencia") +
+      '<div class="callout tip"><span class="ci" aria-hidden="true">⚡</span><div><p><strong>Como treinar:</strong> ' +
+      'escolhe um tipo, faz as 6 perguntas seguidas e repete amanhã. Se errares, lê a explicação <em>antes</em> de ' +
+      'tentar outra vez — o erro repetido consolida-se.</p></div></div>' +
+      '<div class="drill-grid" id="drill-grid">' + cards + '</div>' +
+      '<div id="drill-area" hidden></div>';
+  }
+
+  function wireFluencia() {
+    var drills = window.DRILLS_ALG || [];
+    var grid = el("drill-grid");
+    var area = el("drill-area");
+    if (!grid || !area) return;
+
+    function porId(id) {
+      for (var k = 0; k < drills.length; k++) if (drills[k].id === id) return drills[k];
+      return null;
+    }
+
+    function resumo() {
+      var s = drillSess;
+      var pct = Math.round((s.ok / s.n) * 100);
+      var msg = pct >= 90 ? "Fluente." : pct >= 60 ? "A caminho — repete amanhã." : "Ainda precisa de repetição.";
+      area.innerHTML = '<div class="drill-head"><b>' + esc(s.d.nome) + '</b>' +
+        '<button type="button" class="btn btn-ghost" id="drill-sair">Mudar</button></div>' +
+        '<div class="drill-summary"><p class="drill-score">' + s.ok + ' de ' + s.n + ' certas <span>(' + pct + '%)</span></p>' +
+        '<p>' + msg + '</p><button type="button" class="btn btn-primary" id="drill-again">Repetir com outras</button></div>';
+      el("drill-sair").addEventListener("click", sair);
+      el("drill-again").addEventListener("click", function () { comecar(s.d.id); });
+    }
+
+    function sair() {
+      drillSess = null;
+      grid.hidden = false;
+      area.hidden = true;
+      area.innerHTML = "";
+    }
+
+    function passo() {
+      var s = drillSess;
+      var it = s.d.gerar();
+      area.innerHTML = '<div class="drill-head"><div><b>' + esc(s.d.nome) + '</b>' +
+        '<span class="drill-count">' + (s.i + 1) + ' de ' + s.n + ' · ' + s.ok + ' certas</span></div>' +
+        '<button type="button" class="btn btn-ghost" id="drill-sair">Mudar</button></div>' +
+        '<article class="trainer"><p class="trainer-q">' + it.q + '</p>' + (it.bloco || "") +
+        '<div class="gr-opts" role="group" aria-label="Escolhe a resposta">' +
+        it.opts.map(function (o, k) {
+          return '<button type="button" class="gr-opt" data-i="' + k + '">' + o + '</button>';
+        }).join("") + '</div>' +
+        '<p class="tr-fb" aria-live="polite"></p>' +
+        '<div class="trainer-exp" hidden><b>Porquê</b> ' + it.fb + '</div>' +
+        '<div class="drill-foot"><button type="button" class="btn btn-primary" id="drill-next" hidden>' +
+        (s.i + 1 === s.n ? "Ver resultado" : "Seguinte") + '</button></div></article>';
+
+      el("drill-sair").addEventListener("click", sair);
+      var card = qs(".trainer", area);
+      var fb = qs(".tr-fb", card);
+      var next = el("drill-next");
+
+      qsa(".gr-opt", card).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          if (Number(btn.getAttribute("data-i")) === it.a) {
+            btn.classList.add("is-right");
+            fb.textContent = "✓ Correto.";
+            fb.className = "tr-fb ok";
+            qsa(".gr-opt", card).forEach(function (b) { b.disabled = true; });
+            qs(".trainer-exp", card).hidden = false;
+            card.classList.add("is-ok");
+            s.ok++;
+            next.hidden = false;
+            next.focus();
+          } else {
+            btn.classList.add("is-wrong");
+            btn.disabled = true;
+            fb.textContent = "Não. Volta a fazer a conta — ou abre a explicação.";
+            fb.className = "tr-fb no";
+          }
+        });
+      });
+
+      next.addEventListener("click", function () {
+        s.i++;
+        if (s.i >= s.n) resumo();
+        else passo();
+      });
+    }
+
+    function comecar(id) {
+      var d = porId(id);
+      if (!d) return;
+      drillSess = { d: d, n: 6, i: 0, ok: 0 };
+      grid.hidden = true;
+      area.hidden = false;
+      passo();
+    }
+
+    qsa(".drill-card", grid).forEach(function (b) {
+      b.addEventListener("click", function () { comecar(b.getAttribute("data-drill")); });
+    });
+  }
+
+  function viewTreinoAlg(tab) {
+    var isVf = tab === "vf";
+    if (tab === "fluencia") return viewFluencia();
+    if (tab === "gauss") return viewGauss();
+    var tabs = algTabs(tab);
+
+    if (isVf) {
+      var vf = TREINO_ALG.vf || [];
+      var items = vf.map(function (it, i) {
+        return '<article class="trainer vf" data-id="' + esc(it.id) + '">' +
+          '<div class="trainer-head"><span class="trainer-tag">Afirmação ' + (i + 1) + '</span></div>' +
+          '<p class="trainer-q">' + it.q + '</p>' +
+          '<div class="vf-opts" role="group" aria-label="Verdadeiro ou falso">' +
+          '<button type="button" class="gr-opt" data-v="1">Verdadeiro</button>' +
+          '<button type="button" class="gr-opt" data-v="0">Falso</button></div>' +
+          '<p class="tr-fb" aria-live="polite"></p>' +
+          '<div class="trainer-exp" hidden><b>Porquê</b> ' + it.fb + '</div>' +
+          '</article>';
+      }).join("");
+      return '<div class="page-eyebrow">Treino</div>' +
+        '<h1>Verdadeiro ou falso</h1>' +
+        '<p class="lead">Afirmações que aparecem em testes. Decide e vê logo a justificação — o importante é ' +
+        'saber <em>porque</em> é que a afirmação falha.</p>' +
+        tabs +
+        '<div class="callout tip"><span class="ci" aria-hidden="true">⚖</span><div><p><strong>Estratégia:</strong> ' +
+        'para provar que é verdadeira, usa as propriedades; para provar que é falsa, basta <strong>um contraexemplo</strong> — ' +
+        'normalmente uma matriz com 0 e 1.</p></div></div>' +
+        '<div class="trainer-score"><span id="vf-ok">0</span> de ' + vf.length + ' corretas</div>' +
+        '<div id="vf-lista">' + items + '</div>';
+    }
+
+    var passos = TREINO_ALG.procedimentos || [];
+    var cards = passos.map(function (it, i) {
+      var opts = it.opts.map(function (o, k) {
+        return '<button type="button" class="gr-opt" data-i="' + k + '">' + o + '</button>';
+      }).join("");
+      return '<article class="trainer proc" data-id="' + esc(it.id) + '">' +
+        '<div class="trainer-head"><span class="trainer-tag">Passo ' + (i + 1) + '</span></div>' +
+        '<p class="trainer-q">' + it.q + '</p>' +
+        '<p class="proc-mat">' + MAT(it.matriz) + '</p>' +
+        '<div class="gr-opts" role="group" aria-label="Escolhe a operação">' + opts + '</div>' +
+        '<p class="tr-fb" aria-live="polite"></p>' +
+        '<div class="trainer-exp" hidden><b>Porquê</b> ' + it.fb + '</div>' +
+        '</article>';
+    }).join("");
+    return '<div class="page-eyebrow">Treino</div>' +
+      '<h1>Qual é o próximo passo?</h1>' +
+      '<p class="lead">Reduzir uma matriz é uma sequência de decisões. Em cada cartão escolhe a operação ' +
+      'elementar que faz sentido <em>agora</em>.</p>' +
+      tabs +
+      '<div class="callout tip"><span class="ci" aria-hidden="true">▤</span><div><p><strong>Ordem de trabalho:</strong> ' +
+      'primeiro pivôs iguais a 1 (tipo II), depois zeros abaixo (tipo III) para chegar à escada, e só no fim ' +
+      'zeros acima para chegar à forma reduzida.</p></div></div>' +
+      '<div class="trainer-score"><span id="proc-ok">0</span> de ' + passos.length + ' corretas</div>' +
+      '<div id="proc-lista">' + cards + '</div>';
+  }
+
+  function wirePassos() {
+    function update() {
+      var out = el("proc-ok");
+      if (out) out.textContent = qsa(".proc.is-ok").length;
+    }
+    qsa(".proc").forEach(function (card) {
+      var item = null;
+      for (var k = 0; k < TREINO_ALG.procedimentos.length; k++) {
+        if (TREINO_ALG.procedimentos[k].id === card.getAttribute("data-id")) item = TREINO_ALG.procedimentos[k];
+      }
+      if (!item) return;
+      var fb = qs(".tr-fb", card);
+      qsa(".gr-opt", card).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          if (Number(btn.getAttribute("data-i")) === item.a) {
+            btn.classList.add("is-right");
+            fb.textContent = "✓ Correto.";
+            fb.className = "tr-fb ok";
+            qsa(".gr-opt", card).forEach(function (b) { b.disabled = true; });
+            qs(".trainer-exp", card).hidden = false;
+            card.classList.add("is-ok");
+            update();
+          } else {
+            btn.classList.add("is-wrong");
+            fb.textContent = "Não é esse o passo. Volta a olhar para os pivôs.";
+            fb.className = "tr-fb no";
+          }
+        });
+      });
+    });
+  }
+
+  function wireVf() {
+    function update() {
+      var out = el("vf-ok");
+      if (out) out.textContent = qsa(".vf.is-ok").length;
+    }
+    qsa(".vf").forEach(function (card) {
+      var item = null;
+      for (var k = 0; k < TREINO_ALG.vf.length; k++) {
+        if (TREINO_ALG.vf[k].id === card.getAttribute("data-id")) item = TREINO_ALG.vf[k];
+      }
+      if (!item) return;
+      var fb = qs(".tr-fb", card);
+      qsa(".gr-opt", card).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          var pick = btn.getAttribute("data-v") === "1";
+          if (pick === item.v) {
+            btn.classList.add("is-right");
+            fb.textContent = "✓ Correto.";
+            fb.className = "tr-fb ok";
+            qsa(".gr-opt", card).forEach(function (b) { b.disabled = true; });
+            qs(".trainer-exp", card).hidden = false;
+            card.classList.add("is-ok");
+            update();
+          } else {
+            btn.classList.add("is-wrong");
+            fb.textContent = "Não. Pensa num contraexemplo antes de tentar outra vez.";
+            fb.className = "tr-fb no";
+          }
+        });
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------
      Vista: diagnóstico por módulo
      --------------------------------------------------------- */
 
@@ -925,7 +1628,7 @@
     if (modId) return diagProva(modId);
 
     var feitos = 0;
-    var cards = CURSO.filter(function (mod) { return (DIAG[mod.id] || []).length; }).map(function (mod) {
+    var cards = modsActivos().filter(function (mod) { return (DIAG[mod.id] || []).length; }).map(function (mod) {
       var qs = DIAG[mod.id] || [];
       var res = diagRes[mod.id];
       if (res) feitos++;
@@ -950,13 +1653,13 @@
       '<p><strong>Diagnóstico ≠ treino.</strong> Aqui não há feedback imediato, de propósito: serve para medir, ' +
       'não para praticar. Depois de veres o resultado, vais aos capítulos indicados e voltas a tentar daqui a alguns dias. ' +
       'O resultado guarda-se neste browser e não conta para o progresso dos exercícios.</p></div></div>' +
-      '<div class="diag-summary">' + feitos + " de " + Object.keys(DIAG).length + ' módulos diagnosticados</div>' +
+      '<div class="diag-summary">' + feitos + " de " + diagModsDoSubj() + ' módulos diagnosticados</div>' +
       '<div class="diag-grid">' + cards + '</div>';
   }
 
   function diagProva(modId) {
     var mod = null;
-    CURSO.forEach(function (m) { if (m.id === modId) mod = m; });
+    allMods().forEach(function (m) { if (m.id === modId) mod = m; });
     var qs = DIAG[modId] || [];
     if (!mod || !qs.length) {
       return '<div class="callout key"><span class="ci" aria-hidden="true">⚠</span><div><p>' +
@@ -1082,7 +1785,7 @@
      --------------------------------------------------------- */
 
   function viewFormulario() {
-    var sections = CURSO.map(function (mod) {
+    var sections = modsActivos().map(function (mod) {
       var rows = [];
       (mod.capitulos || []).forEach(function (cap) {
         (cap.formulas || []).forEach(function (f, i) {
@@ -1159,7 +1862,8 @@
       searchIndex.push({
         kind: "Capítulo",
         title: cap.numero + " — " + cap.titulo,
-        sub: e.mod.titulo,
+        sub: (e.subj === "algebra" ? "Álgebra — " : "") + e.mod.titulo,
+        subj: e.subj,
         text: semAcentos(cap.titulo + " " + cap.resumo + " " + text),
         href: "#/capitulo/" + cap.id
       });
@@ -1168,16 +1872,18 @@
         searchIndex.push({
           kind: "Exercício",
           title: cap.numero + " · " + stripHtml(ex.enunciado).slice(0, 90).trim() + "…",
-          sub: "Problema " + (i + 1) + " — " + cap.titulo,
+          sub: "Exercício " + (i + 1) + " — " + cap.titulo,
+          subj: e.subj,
           text: semAcentos(stripHtml(ex.enunciado) + " " + stripHtml(ex.solucao) + " " + tags.join(" ")),
           href: "#/capitulo/" + cap.id + "/ex-" + cap.id + "-" + i
         });
       });
       (cap.formulas || []).forEach(function (f, i) {
         searchIndex.push({
-          kind: "Fórmula",
+          kind: "Resultado",
           title: f.nome,
           sub: stripHtml(f.expr) + " — " + cap.titulo,
+          subj: e.subj,
           text: semAcentos(f.nome + " " + stripHtml(f.expr) + " " + stripHtml(f.onde || "") + " " +
             (CONDICOES[cap.id + "::" + i] || "")),
           href: "#/formulario"
@@ -1224,11 +1930,11 @@
         (groups[h.kind] = groups[h.kind] || []).push(h);
       });
       var html = "";
-      ["Capítulo", "Fórmula", "Exercício"].forEach(function (k) {
+      ["Capítulo", "Resultado", "Exercício"].forEach(function (k) {
         if (!groups[k]) return;
-        html += '<div class="sr-group-label">' + k + 's</div>';
+        html += '<div class="sr-group-label">' + (k === "Resultado" ? "Resultados e fórmulas" : k + "s") + '</div>';
         groups[k].slice(0, 6).forEach(function (h) {
-          html += '<a class="sr-item" href="' + h.href + '">' +
+          html += '<a class="sr-item" href="' + h.href + '" data-subj="' + h.subj + '">' +
             highlightText(h.title, q) + '<small>' + highlightText(h.sub, q) + '</small></a>';
         });
       });
@@ -1236,7 +1942,12 @@
       box.hidden = false;
       active = -1;
       qsa(".sr-item", box).forEach(function (a) {
-        a.addEventListener("click", function () { input.value = ""; close(); });
+        a.addEventListener("click", function () {
+          var s = a.getAttribute("data-subj");
+          if (s && s !== currentSubj) { currentSubj = s; saveSubj(); }
+          input.value = "";
+          close();
+        });
       });
     }
 
@@ -1275,9 +1986,71 @@
     if (parts[0] === "capitulo" && parts[1]) return { view: "capitulo", id: parts[1], anchor: parts[2] || null };
     if (parts[0] === "formulario") return { view: "formulario" };
     if (parts[0] === "revisao") return { view: "revisao" };
-    if (parts[0] === "treino") return { view: "treino", tab: parts[1] === "graficos" ? "graficos" : "dcl" };
+    if (parts[0] === "treino") return { view: "treino", tab: parts[1] || "" };
     if (parts[0] === "diagnostico") return { view: "diagnostico", modId: parts[1] || null };
+    if (parts[0] === "competencias") return { view: "competencias" };
     return { view: "indice" };
+  }
+
+  function syncSubjectUI() {
+    var s = subject();
+    qsa(".subj-switch button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-subj") === currentSubj ? "true" : "false");
+    });
+    var brandStrong = qs(".brand-text strong");
+    var brandSub = qs(".brand-text small");
+    var mark = qs(".brand-mark");
+    if (brandStrong) brandStrong.textContent = s.curto;
+    if (brandSub) brandSub.textContent = s.sub;
+    if (mark) mark.textContent = s.id === "algebra" ? "∑" : "φ";
+    var label = el("sidebar-subject");
+    if (label) label.textContent = s.nome;
+    var treinoLink = el("sidebar-treino");
+    if (treinoLink) {
+      treinoLink.textContent = s.id === "algebra" ? "▤ Treino de procedimentos" : "✎ Treino de diagramas";
+    }
+    var brand = qs(".brand");
+    if (brand) brand.setAttribute("aria-label", s.nome + " — página inicial");
+    var foot = el("foot-nota");
+    if (foot) {
+      foot.innerHTML = s.id === "algebra"
+        ? 'Conteúdo baseado em <strong>Tópicos de Álgebra Linear e Geometria Analítica</strong> e nas folhas de ' +
+          'exercícios das aulas TP (DMAT, Universidade do Minho, 2026/27).'
+        : 'Conteúdo baseado nas fichas e diapositivos de <strong>Fundamentos de Física</strong> ' +
+          '(Departamento de Física, Universidade do Minho).';
+    }
+    document.documentElement.setAttribute("data-subject", currentSubj);
+  }
+
+  function wireSubjectSwitch() {
+    qsa(".subj-switch button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var s = b.getAttribute("data-subj");
+        if (!s || s === currentSubj) return;
+        currentSubj = s;
+        saveSubj();
+        renderNav();
+        location.hash = "#/indice";
+        render();
+      });
+    });
+  }
+
+  function treinoTab(tab) {
+    if (currentSubj === "algebra") {
+      return ["vf", "fluencia", "gauss"].indexOf(tab) === -1 ? "passos" : tab;
+    }
+    return tab === "graficos" ? "graficos" : "dcl";
+  }
+
+  function treinoTitulo(tab) {
+    if (currentSubj === "algebra") {
+      if (tab === "vf") return "Verdadeiro ou falso";
+      if (tab === "fluencia") return "Fluência";
+      if (tab === "gauss") return "Escalonar passo a passo";
+      return "Treino de procedimentos";
+    }
+    return tab === "graficos" ? "Treino de gráficos" : "Treino de diagramas";
   }
 
   function render() {
@@ -1286,6 +2059,14 @@
     document.body.classList.remove("nav-open");
     var menuBtn = el("btn-menu");
     if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+
+    // um capítulo de outra disciplina muda a disciplina ativa
+    if (r.view === "capitulo" && byId[r.id] && byId[r.id].subj !== currentSubj) {
+      currentSubj = byId[r.id].subj;
+      saveSubj();
+      renderNav();
+    }
+    syncSubjectUI();
 
     qsa(".nav-link").forEach(function (a) {
       var target = a.getAttribute("data-nav");
@@ -1319,14 +2100,14 @@
       } else {
         window.scrollTo({ top: 0, behavior: "instant" in document.documentElement.style ? "instant" : "auto" });
       }
-      document.title = entry.cap.numero + " · " + entry.cap.titulo + " — Fundamentos de Física";
+      document.title = entry.cap.numero + " · " + entry.cap.titulo + " — " + subject().curto;
     } else if (r.view === "formulario") {
       main.innerHTML = viewFormulario();
       lastEntry = null;
       setActiveNav(null);
       wireFormularioFilter();
       window.scrollTo(0, 0);
-      document.title = "Formulário global — Fundamentos de Física";
+      document.title = "Formulário global — " + subject().curto;
     } else if (r.view === "revisao") {
       main.innerHTML = viewRevisao();
       lastEntry = null;
@@ -1347,28 +2128,39 @@
         }
       });
       window.scrollTo(0, 0);
-      document.title = "Revisão de hoje — Fundamentos de Física";
+      document.title = "Revisão de hoje — " + subject().curto;
     } else if (r.view === "diagnostico") {
       main.innerHTML = viewDiagnostico(r.modId);
       lastEntry = null;
       setActiveNav(null);
       wireDiagnostico();
       window.scrollTo(0, 0);
-      document.title = (r.modId ? "Diagnóstico" : "Diagnóstico por módulo") + " — Fundamentos de Física";
-    } else if (r.view === "treino") {
-      main.innerHTML = viewTreino(r.tab);
+      document.title = (r.modId ? "Diagnóstico" : "Diagnóstico por módulo") + " — " + subject().curto;
+    } else if (r.view === "competencias") {
+      main.innerHTML = viewCompetencias();
       lastEntry = null;
       setActiveNav(null);
-      if (r.tab === "graficos") wireGraficos();
+      window.scrollTo(0, 0);
+      document.title = "Competências — " + subject().curto;
+    } else if (r.view === "treino") {      var tab = treinoTab(r.tab);
+      main.innerHTML = viewTreino(tab);
+      lastEntry = null;
+      setActiveNav(null);
+      if (currentSubj === "algebra") {
+        if (tab === "vf") wireVf();
+        else if (tab === "fluencia") wireFluencia();
+        else if (tab === "gauss") wireGauss();
+        else wirePassos();
+      } else if (tab === "graficos") wireGraficos();
       else wireTreino();
       window.scrollTo(0, 0);
-      document.title = (r.tab === "graficos" ? "Treino de gráficos" : "Treino de diagramas") + " — Fundamentos de Física";
+      document.title = treinoTitulo(tab) + " — " + subject().curto;
     } else {
       main.innerHTML = viewHome();
       lastEntry = null;
       setActiveNav(null);
       window.scrollTo(0, 0);
-      document.title = "Fundamentos de Física — Tutor interativo";
+      document.title = subject().nome + " — " + subject().sub;
     }
     updateProgressUI();
   }
@@ -1501,6 +2293,7 @@
 
   function init() {
     initTheme();
+    wireSubjectSwitch();
     renderNav();
     buildSearchIndex();
     wireSearch();
@@ -1556,10 +2349,14 @@
         return;
       }
       if (typing) return;
-      if (ev.key === "ArrowRight" && lastEntry && flat[lastEntry.index + 1]) {
-        location.hash = "#/capitulo/" + flat[lastEntry.index + 1].cap.id;
-      } else if (ev.key === "ArrowLeft" && lastEntry && flat[lastEntry.index - 1]) {
-        location.hash = "#/capitulo/" + flat[lastEntry.index - 1].cap.id;
+      if (ev.key === "ArrowRight" && lastEntry) {
+        var slab = flat.filter(function (e) { return e.subj === lastEntry.subj; });
+        var i = slab.indexOf(lastEntry);
+        if (i >= 0 && slab[i + 1]) location.hash = "#/capitulo/" + slab[i + 1].cap.id;
+      } else if (ev.key === "ArrowLeft" && lastEntry) {
+        var slab2 = flat.filter(function (e) { return e.subj === lastEntry.subj; });
+        var j = slab2.indexOf(lastEntry);
+        if (j > 0) location.hash = "#/capitulo/" + slab2[j - 1].cap.id;
       }
     });
 

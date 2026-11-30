@@ -619,5 +619,90 @@
     });
   };
 
+  /* ---------- Álgebra Linear ---------- */
+
+  FIG.autovetores = function () {
+    var ox = 150, oy = 190;
+    var s = A(ox, oy, ox + 290, oy, "c-muted") + A(ox, oy, ox, oy - 165, "c-muted");
+    s += TU(ox + 286, oy + 18, "x", "c-muted", "end") + TU(ox - 12, oy - 160, "y", "c-muted", "start");
+    // v próprio com λ = 2
+    s += DL(ox, oy, ox + 50, oy - 70, "c-accent");
+    s += A(ox, oy, ox + 100, oy - 140, "c-accent");
+    s += T(ox + 46, oy - 76, "v", "c-accent");
+    s += T(ox + 108, oy - 142, "Av = 2v", "c-accent", "start");
+    // w próprio com λ = 1/2
+    s += A(ox, oy, ox + 150, oy - 35, "c-teal");
+    s += A(ox, oy, ox + 75, oy - 18, "c-teal");
+    s += T(ox + 156, oy - 44, "w", "c-teal", "start");
+    s += T(ox + 80, oy - 34, "Aw = ½w", "c-teal", "start");
+    // u muda de direção
+    s += A(ox, oy, ox - 60, oy - 70, "c-rose");
+    s += A(ox, oy, ox - 95, oy - 20, "c-rose");
+    s += T(ox - 66, oy - 74, "u", "c-rose", "end");
+    s += T(ox - 100, oy - 18, "Au", "c-rose", "end");
+    return fig(s, {
+      caption: "Um vetor próprio mantém a direção: <i>Av</i> = λ<i>v</i>. <i>v</i> e <i>w</i> são próprios " +
+        "(λ = 2 e λ = ½ — só o comprimento muda); <i>u</i> não é próprio porque <i>Au</i> tem outra direção.",
+      alt: "Dois vetores próprios v e w que mantêm a direção ao serem transformados, e um vetor u que muda de direção",
+      vb: "0 0 460 240"
+    });
+  };
+
+  FIG.retaPlano = function () {
+    // plano em perspetiva
+    var s = POLY([[40, 170], [200, 130], [370, 165], [210, 205]], "c-muted");
+    var cx = 210, cy = 168;
+    var vx = 120, vy = -44;
+    var ln = 150 / Math.sqrt(vx * vx + vy * vy);
+    // reta r, com o diretor v a partir do ponto de interseção
+    s += A(cx - vx * ln, cy - vy * ln, cx + vx * ln, cy + vy * ln, "c-accent");
+    s += T(cx + vx * ln + 10, cy + vy * ln, "r", "c-accent", "start");
+    var vl = 78 / Math.sqrt(vx * vx + vy * vy);
+    s += A(cx, cy, cx + vx * vl, cy + vy * vl, "c-teal");
+    s += T(cx + vx * vl + 10, cy + vy * vl + 14, "v", "c-teal", "start");
+    // normal
+    s += A(cx, cy, cx, cy - 108, "c-rose");
+    s += T(cx + 10, cy - 102, "n", "c-rose", "start");
+    // ângulo entre n e v
+    s += arcPath(cx, cy, 48, -Math.PI / 2, Math.atan2(vy, vx));
+    s += T(cx + 38, cy - 52, "α", "c-text");
+    return fig(s, {
+      caption: "O plano tem <b>normal</b> <i>n</i>; a reta tem <b>diretor</b> <i>v</i>. O ângulo α entre <i>v</i> e " +
+        "<i>n</i> não é o ângulo da reta com o plano: esse é 90° − α. Por isso <span class=\"math\">sen θ = |cos α| = " +
+        "|v · n| / (‖v‖‖n‖)</span>.",
+      alt: "Plano com vetor normal n, reta r com vetor diretor v e o ângulo alfa entre v e n",
+      vb: "0 0 400 240"
+    });
+  };
+
+  FIG.conicas = function () {
+    var s = "";
+    function eixo(x, y) {
+      return DL(x - 44, y, x + 44, y, "c-muted") + DL(x, y - 44, x, y + 44, "c-muted");
+    }
+    // circunferência
+    s += eixo(60, 80) + '<circle class="fl c-accent" cx="60" cy="80" r="30"/>';
+    s += TU(60, 146, "circunferência", "c-muted");
+    // elipse
+    s += eixo(180, 80) + '<ellipse class="fl c-accent" cx="180" cy="80" rx="38" ry="22"/>';
+    s += TU(180, 146, "elipse", "c-muted");
+    // hipérbole
+    s += eixo(300, 80);
+    s += PATH("M 336,32 Q 300,80 336,128", "c-accent");
+    s += PATH("M 264,32 Q 300,80 264,128", "c-accent");
+    s += TU(300, 146, "hipérbole", "c-muted");
+    // parábola
+    s += eixo(420, 80);
+    s += PATH("M 388,116 Q 420,32 452,116", "c-accent");
+    s += TU(420, 146, "parábola", "c-muted");
+    return fig(s, {
+      caption: "As quatro cónicas na forma canónica. Identificam-se pelos coeficientes de <i>x</i>² e <i>y</i>²: " +
+        "iguais → circunferência; diferentes com o mesmo sinal → elipse; sinais opostos → hipérbole; " +
+        "só uma ao quadrado → parábola.",
+      alt: "Quatro gráficos: circunferência, elipse, hipérbole e parábola",
+      vb: "0 0 480 165"
+    });
+  };
+
   window.FIG = FIG;
 })();

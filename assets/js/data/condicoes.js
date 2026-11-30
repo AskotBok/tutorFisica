@@ -1,7 +1,7 @@
-/* Condições de aplicação das fórmulas — mostradas no formulário do capítulo e no global.
+﻿/* Condições de aplicação das fórmulas — mostradas no formulário do capítulo e no global.
    Chave: "<id do capítulo>::<índice da fórmula>" (índice começa em 0).
    Texto curto: quando usar e quando NÃO usar. */
-window.CONDICOES = {
+window.CONDICOES = Object.assign(window.CONDICOES || {}, {
   /* ---- Módulo 1 ---- */
   "c1-1::0": "Sempre que escreves um resultado experimental. Número e unidade são inseparáveis — sem unidade a resposta está incompleta.",
   "c1-1::1": "Para qualquer grandeza que não seja de base. É a base da análise dimensional; não substitui a equação física.",
@@ -153,4 +153,4 @@ window.CONDICOES = {
   "c7-5::1": "Corpo rígido em torno de eixo fixo e principal de inércia; caso contrário L e ω não são paralelos.",
   "c7-5::2": "Forma geral; com Στext = 0, L conserva-se.",
   "c7-5::3": "Só se o momento externo em relação ao eixo for nulo. Com atrito no eixo, L não se conserva."
-};
+});

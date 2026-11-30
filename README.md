@@ -1,8 +1,12 @@
-# Fundamentos de Física — Tutor interativo
+# Tutor interativo — Física e Álgebra Linear
 
-Website de estudo (HTML + CSS + JavaScript puro, **sem dependências**) com **34 capítulos** organizados em 8 módulos,
-**113 problemas resolvidos** e um **formulário global** com 144 fórmulas. Todo o conteúdo foi construído a partir dos
-12 documentos em [`fontes/`](./fontes).
+Website de estudo (HTML + CSS + JavaScript puro, **sem dependências**) com **duas disciplinas** no mesmo ficheiro
+[`index.html`](./index.html), à escolha no seletor da barra lateral:
+
+| Disciplina | Conteúdo | Fonte |
+|---|---|---|
+| **Fundamentos de Física** | 34 capítulos, 8 módulos, 113 problemas, 144 fórmulas | 12 PDFs em [`fontes/fisica/`](./fontes/fisica) |
+| **Álgebra Linear e Geometria Analítica** (ALGAE, EIC 2026/27) | módulos 1 a 6: 26 capítulos, 71 exercícios, 83 resultados | 7 PDFs em [`fontes/algebra/`](./fontes/algebra) |
 
 O plano de implementação e as decisões de arquitetura estão em [IMPLEMENTACAO.md](./IMPLEMENTACAO.md).
 
@@ -11,30 +15,41 @@ O plano de implementação e as decisões de arquitetura estão em [IMPLEMENTACA
 ## Como usar
 
 **Basta abrir [`index.html`](./index.html) com duplo clique.** Não é preciso servidor, `npm install` nem ligação à internet.
+No topo da barra lateral escolhes a disciplina (**Física** / **Álgebra Linear**); a escolha fica guardada no browser.
+A pesquisa e os resultados procuram nas duas disciplinas e mudam de disciplina automaticamente quando abres um
+capítulo da outra.
 
 Cada capítulo segue sempre a mesma ordem:
 
 1. **Explicação** da matéria
-2. **Fórmulas úteis** (formulário do capítulo, com legenda de símbolos)
+2. **Fórmulas úteis** / **Resultados úteis** (formulário do capítulo, com legenda de símbolos)
 3. **Exemplos resolvidos** passo a passo
-4. **Problemas para resolver**, com **dicas progressivas** (que ferramentas → que equações), **verificação
-   numérica da resposta** e a **resolução completa** só quando a pedires
-5. **Autoavaliação** por problema: *acertei / quase / errei* e, se bloqueaste, em que fase
+4. **Problemas / Exercícios para resolver**, com **dicas progressivas** (Física: que ferramentas → que equações;
+   Álgebra: o que reconhecer → como montar → onde se erra), **verificação
+   numérica da resposta** (quando o resultado é um número) e a **resolução completa** só quando a pedires
+5. **Autoavaliação** por exercício: *acertei / quase / errei* e, se bloqueaste, em que fase
 
 Funcionalidades:
 
 | Funcionalidade | Onde |
 |---|---|
+| **Seletor de disciplina** (Física / Álgebra Linear), guardado no browser | barra lateral |
 | Índice navegável com progresso por módulo | barra lateral / `#/indice` |
 | Pesquisa de capítulos, fórmulas e exercícios (ignora acentos) | campo no topo (atalho `/`) |
 | Formulário global com filtro | menu **Formulário** |
 | Condições de aplicação em cada fórmula (quando usar e quando **não** usar) | formulário do capítulo e global |
-| Checkpoints de leitura com feedback imediato | fim de cada secção (143) |
+| Checkpoints de leitura com feedback imediato | fim de cada secção (198) |
 | Etiquetas de situação pesquisáveis (sistema, princípio, conceito) | em cada problema; clicar abre a pesquisa |
 | Treino de diagramas de corpo livre (8 cenários, feedback progressivo) | menu **Treino** (`#/treino`) |
 | Treino de leitura de gráficos (8 gráficos, opções com feedback imediato) | menu **Treino** (`#/treino/graficos`) |
-| Diagnóstico por módulo (42 perguntas conceptuais, resultado no fim) | menu **Diagnóstico** (`#/diagnostico`) |
-| Duas dicas por exercício (geradas do formulário do capítulo; podem ser escritas à mão) | botões **Dica 1 / Dica 2** |
+| Diagnóstico por módulo (72 perguntas conceptuais, resultado no fim) | menu **Diagnóstico** (`#/diagnostico`) |
+| Dicas progressivas por exercício (Física: 2 níveis; Álgebra: 3 — reconhecer / montar / onde se erra) | botões **Dica 1…3** |
+| **Confirma tu mesmo** (Álgebra): verificação estrutural da resposta — invariantes, pertença, substituição | caixa verde em cada exercício |
+| **Como se justifica** (Álgebra): esqueleto de demonstração e justificações inválidas | botão **Justificar** nos exercícios de prova e V/F |
+| **Fluência** (Álgebra): micro-exercícios gerados a cada tentativa (determinantes, propriedades, Gauss, produto externo e interno) | menu **Treino → Fluência** (`#/treino/fluencia`) |
+| **Escalonamento guiado** (Álgebra): a matriz avança a cada operação elementar escolhida, até à forma de escada | menu **Treino → Escalonar** (`#/treino/gauss`) |
+| **Competências**: domínio por etiqueta (o que já dominas, não só quanto fizeste) | página `#/competencias` |
+| **Perfil de erros**: onde se concentram os bloqueios, com o próximo passo sugerido | página inicial |
 | Verificação numérica da resposta (tolerância ≈ 2 %) | campo **Verifica a tua resposta** |
 | Autoavaliação *acertei / quase / errei* + fase de bloqueio (guardada no browser) | barra inferior de cada problema |
 | Revisão espaçada: fila “hoje” com os problemas a vencer | menu **Revisão** (`#/revisao`) |
@@ -73,7 +88,9 @@ tutor/
 │  ├─ css/styles.css              ← todo o estilo (temas, componentes, impressão)
 │  └─ js/
 │     ├─ figures.js               ← figuras (SVG gerado por código)
-│     ├─ data/modulo0…7-*.js      ← conteúdo do curso (um ficheiro por módulo)
+│     ├─ matrizes.js              ← notação de matrizes e sistemas em HTML (MAT / MATV / SYS)
+│     ├─ data/modulo0…7-*.js      ← Física: conteúdo do curso (um ficheiro por módulo)
+│     ├─ data/algebra-modulo1…6-*.js ← Álgebra: módulos 1 a 6 (o 1 traz os metadados da disciplina)
 │     ├─ data/respostas.js        ← chave de respostas numéricas (“Verifica a tua resposta”)
 │     ├─ data/condicoes.js        ← condições de aplicação de cada fórmula
 │     ├─ data/checkpoints.js      ← perguntas de verificação por secção
@@ -81,12 +98,32 @@ tutor/
 │     ├─ data/treino.js           ← cenários do treino de diagramas de corpo livre
 │     ├─ data/graficos.js         ← itens do treino de leitura de gráficos
 │     ├─ data/diagnostico.js      ← perguntas do diagnóstico por módulo
-│     └─ app.js                   ← router, render, progresso, busca, tema
+│     ├─ data/algebra-{condicoes,checkpoints,tags,respostas,treino,diagnostico}.js
+│     ├─ data/algebra-{dicas,confirma,drills,gauss}.js  ← dicas em 3 níveis, confirmação, geradores e escalonamento
+│     └─ app.js                   ← router, render, progresso, busca, tema, disciplinas
 ├─ IMPLEMENTACAO.md               ← análise e plano por iterações
 └─ fontes/                        ← PDFs originais (não são usados em runtime)
+   ├─ fisica/                     ← fichas e diapositivos de Fundamentos de Física
+   └─ algebra/                    ← teoria, folhas TP e guião de ALGAE
 ```
 
-### Mapa dos módulos
+### Duas disciplinas no mesmo motor
+
+O motor é o mesmo; o que muda é o conjunto de módulos. `window.CURSO` (Física) e `window.ALGEBRA.modulos`
+(Álgebra) são reunidos numa lista única (`flat`), com a disciplina marcada em cada capítulo, e a disciplina ativa
+fica em `localStorage` (`ff-tutor-subject`).
+
+- Os `id` de capítulo são prefixados por disciplina (`c4-3` na Física, `a1-2` na Álgebra), pelo que progresso,
+  revisão espaçada, diagnóstico e marcadores continuam a funcionar sem conflitos.
+- As rotas não mudam (`#/capitulo/a1-2`, `#/formulario`, `#/revisao`, `#/treino`, `#/diagnostico`,
+  `#/competencias`): abrir um
+  capítulo da outra disciplina muda-a automaticamente.
+- Os mapas auxiliares (`RESPOSTAS`, `CONDICOES`, `CHECKPOINTS`, `TAGS`, `DIAGNOSTICO`) são **um só**, com chaves
+  `capítulo::índice`; os ficheiros de dados usam `Object.assign` para se juntarem em vez de se substituírem, pelo
+  que a ordem de carregamento não é crítica.
+- O progresso global, a barra lateral, o formulário, o treino e o diagnóstico mostram apenas a disciplina ativa.
+
+### Mapa dos módulos (Física)
 
 | Módulo | Capítulos | Fonte principal |
 |---|---|---|
@@ -98,6 +135,24 @@ tutor/
 | 5 · Trabalho e Energia | 5 | `Trabalho&Energia.pdf`, F5 |
 | 6 · Sistemas de Partículas, Impulso e Choques | 4 | `Sistemas Partículas - Impulso - Choques (1).pdf`, F4 |
 | 7 · Dinâmica do Corpo Rígido | 5 | `Dinâmica Corpo Rigido.pdf`, F6 |
+
+### Mapa dos módulos (Álgebra Linear)
+
+| Módulo | Estado | Fonte principal |
+|---|---|---|
+| 1 · Matrizes | **completo** (5 capítulos, 14 exercícios) | `talga_t_v6.2_ToPrint.pdf` (cap. 1), `talga_tp_v6.2_per_res.pdf` (cap. 1) |
+| 2 · Determinantes | **completo** (4 capítulos, 12 exercícios) | teoria cap. 2, TP cap. 2 |
+| 3 · Sistemas de Equações Lineares | **completo** (4 capítulos, 12 exercícios) | teoria cap. 3, TP cap. 3 |
+| 4 · Espaços Vetoriais | **completo** (4 capítulos, 11 exercícios) | teoria cap. 4, TP cap. 4 |
+| 5 · Valores e Vetores Próprios | **completo** (4 capítulos, 10 exercícios) | teoria cap. 5, TP cap. 5 |
+| 6 · Geometria Analítica | **completo** (5 capítulos, 12 exercícios) | teoria cap. 6, TP cap. 6 |
+
+O módulo 1 segue a ordem do programa oficial e mantém as convenções do documento da unidade curricular:
+`|A|` para determinante, `Aᵀ` para transposta, `car(A)` para característica, `fer(A)` para a forma de escada
+reduzida, `tr(A)` para traço e `λ(A)` para o espetro. As resoluções indicam sempre a fonte (`TALGA TP — cap. 1, ex. N`).
+
+O treino de álgebra tem dois separadores próprios (`#/treino` e `#/treino/vf`): **próximo passo** (escolher a
+operação elementar que faz sentido a seguir) e **verdadeiro/falso** (com justificação ou contraexemplo).
 
 ---
 
@@ -147,18 +202,57 @@ window.RESPOSTAS = {
 O campo aceita vírgula decimal, notação científica (`2,0 × 10^6`, `2e6`) e sinal negativo.
 Exercícios sem entrada simplesmente não mostram a caixa de verificação.
 
-#### Dicas por exercício (opcional)
+#### Dicas por exercício
 
-Por defeito, a *Dica 1* lista as ferramentas (nomes das fórmulas do capítulo) e a *Dica 2* mostra as
+Em **Física**, por defeito a *Dica 1* lista as ferramentas (nomes das fórmulas do capítulo) e a *Dica 2* mostra as
 expressões dessas fórmulas. Se quiseres uma dica específica, acrescenta ao exercício:
 
 ```js
 dicas: ["<p>Começa por identificar as forças no bloco.</p>", "<p>Usa ΣF = ma nos dois eixos.</p>"]
 ```
 
+Em **Álgebra** as dicas vão por **três níveis** e vêm de
+[`assets/js/data/algebra-dicas.js`](./assets/js/data/algebra-dicas.js) (nunca do formulário do capítulo, que daria
+uma lista de expressões em vez de um plano):
+
+| Nível | Pergunta a que responde |
+|---|---|
+| `r` — Dica 1 | **O que reconhecer**: que tipo de pedido é este e o que decide a resposta |
+| `m` — Dica 2 | **Como montar**: a matriz/sistema/equação concreta a escrever |
+| `e` — Dica 3 | **Onde se erra**: a armadilha típica daquele procedimento |
+
+Há um guia por capítulo (chave `"a4-3"`) e, quando o procedimento geral não se aplica (verdadeiro/falso, provas,
+casos especiais), uma exceção por exercício (chave `"a1-1::1"`, índice do exercício a começar em **0**):
+
+```js
+window.DICAS_ALG = Object.assign(window.DICAS_ALG || {}, {
+  "a4-3": { r: "<p>LI ⇔ car(M) = nº de vetores.</p>", m: "<p>Monta a matriz…</p>", e: "<p>…</p>" },
+  "a4-3::1": { r: "…", m: "…", e: "…" }   // exceção para o exercício 2 do capítulo
+});
+```
+
+O `verificar.mjs` exige os três níveis em todos os capítulos de álgebra.
+
+#### Confirma tu mesmo e Como se justifica (Álgebra)
+
+Em Álgebra a resposta raramente é um número, por isso a caixa «Verifica a tua resposta» (tolerância 2 %) não chega.
+Dois complementos vivem em [`assets/js/data/algebra-confirma.js`](./assets/js/data/algebra-confirma.js):
+
+- **`CONFIRMA_ALG`** — lista de verificação <em>estrutural</em>, sempre visível em cada exercício: espetro →
+  `Σλ = tr(A)` e `Πλ = |A|`; base → «tem `dim(F)` vetores? são LI? pertencem a F?»; sistema → substituir a
+  solução nas equações originais; inversa → `A·A⁻¹ = I`. Há um valor por defeito por capítulo (`"a5-1"`) e
+  exceções com os números concretos do exercício (`"a5-1::0"`).
+- **`JUSTIFICA_ALG`** — esqueleto de demonstração para os exercícios «mostre que» e de verdadeiro/falso:
+  `{ passos: [ … ], armadilha: "…" }`, mostrado pelo botão **Justificar** antes da resolução completa.
+  O campo `armadilha` regista as justificações inválidas típicas («provei com um exemplo», «vê-se que é
+  perpendicular»).
+
+O `verificar.mjs` exige uma lista com pelo menos 2 pontos em **todos** os exercícios de álgebra e, para cada
+esqueleto, 3 passos e uma armadilha.
+
 #### Condições de aplicação de uma fórmula
 
-As 144 fórmulas têm uma nota de aplicação (quando usar e quando **não** usar), guardada em
+As 227 fórmulas (144 de Física, 83 de Álgebra) têm uma nota de aplicação (quando usar e quando **não** usar), guardada em
 [`assets/js/data/condicoes.js`](./assets/js/data/condicoes.js) pela chave `<id do capítulo>::<índice da fórmula>`
 (índice começa em **0**, na ordem do array `formulas`):
 
@@ -235,7 +329,7 @@ sem legendas de resposta) em [`assets/js/figures.js`](./assets/js/figures.js) (`
 
 ### Diagnóstico por módulo
 
-O menu **Diagnóstico** (`#/diagnostico`) tem um teste curto por módulo — 42 perguntas conceptuais no total, 4 a 6 por
+O menu **Diagnóstico** (`#/diagnostico`) tem um teste curto por módulo — 72 perguntas conceptuais no total, 5 por
 módulo, cada uma ligada ao capítulo onde a matéria é explicada.
 
 O funcionamento é **deliberadamente diferente** dos checkpoints e do treino:
@@ -269,6 +363,14 @@ Não há MathJax/KaTeX: as fórmulas são HTML + CSS, para funcionar offline.
 | Vetor (seta) | `<span class="vec">F</span>` |
 | Bloco de fórmula | envolver em `<span class="math">…</span>` |
 | Unidades | texto normal (`m/s`), sem itálico |
+| Matriz | `MAT([["1","2"],["0","1"]])` |
+| Matriz ampliada | `MAT([["1","2","|","1","0"], …])` — o `"|"` desenha a barra |
+| Coluna | `MATV(["1","2"])` |
+| Sistema de equações | `SYS([["x₁","+ x₂","= 2"], ["x₁","+ x₃","= 2"]])` — alinha as colunas e desenha a chaveta |
+
+As quatro últimas linhas usam [`assets/js/matrizes.js`](./assets/js/matrizes.js), que é carregado antes dos dados
+(tal como `figures.js`). Não é preciso escrever tabelas HTML à mão: os helpers alinham as colunas e desenham os
+parênteses retos e a chaveta.
 
 ### 3. Novo módulo
 
@@ -285,6 +387,20 @@ Depois há que preencher os ficheiros de dados auxiliares, porque `verificar.mjs
 (`condicoes.js`), checkpoints por secção (`checkpoints.js`), etiquetas dos exercícios (`tags.js`) e as perguntas do
 diagnóstico do módulo (`diagnostico.js`).
 
+Para **Álgebra** o processo é o mesmo, mas os dados vão para ficheiros `algebra-*.js` e o módulo entra em
+`window.ALGEBRA.modulos` (não em `window.CURSO`):
+
+```js
+window.ALGEBRA.modulos.push({ id: "am2", numero: "2", titulo: "Determinantes", icone: "▧", capitulos: [ … ] });
+```
+
+Os `id` de capítulo têm de ser únicos entre disciplinas — usa o prefixo da disciplina (`a2-1`, `a2-2`, …). Ao
+preencher as condições, checkpoints, etiquetas, respostas, treino e diagnóstico, acrescenta as chaves aos ficheiros
+`algebra-condicoes.js`, `algebra-checkpoints.js`, `algebra-tags.js`, `algebra-respostas.js`, `algebra-treino.js` e
+`algebra-diagnostico.js` (todos usam `Object.assign`, portanto basta juntar entradas). Por fim, acrescenta o novo
+`<script>` em `index.html`. A lista `ALGEBRA.aPreparar` em `algebra-modulo1.js` está hoje vazia (todos os módulos do
+programa estão completos) e serve para anunciar módulos futuros não implementados.
+
 ### 4. Figuras
 
 As figuras são **SVG gerado por JavaScript** (vetorial: nítido na impressão e adapta-se ao tema claro/escuro).
@@ -297,7 +413,7 @@ figura: FIG.inclinado()
 
 Figuras disponíveis: `componentes`, `soma`, `vtGrafico`, `xtGrafico`, `projetil`, `circular`, `inclinado`,
 `forcasPerp`, `elevador`, `atwood`, `mola`, `loop`, `fxGrafico`, `choque`, `impulsoTri`, `barra`,
-`roldanaDupla`, `discoForca`, `rolamento`.
+`roldanaDupla`, `discoForca`, `rolamento` (Física) e `autovetores`, `retaPlano`, `conicas` (Álgebra).
 
 Para criar uma nova, acrescenta uma função a `FIG` que componha as primitivas (`L`, `A`, `T`, `C`, `R`, `POLY`,
 `PATH`, `DL`, `dim`, `ground`, `arcPath`, `SB`) e devolva `fig(conteudo, { caption, alt, vb })`.

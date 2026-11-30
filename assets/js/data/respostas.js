@@ -1,8 +1,8 @@
-/* Chave de respostas numéricas — usada pelo «Verifica a tua resposta».
+﻿/* Chave de respostas numéricas — usada pelo «Verifica a tua resposta».
    Chave: "<id do capítulo>::<índice do exercício>" (índice começa em 0).
    Cada item: { rot, v, u, tol }  — rótulo, valor, unidade, tolerância relativa (default 0,02).
    Só entram exercícios com resposta numérica inequívoca; os qualitativos ficam sem entrada. */
-window.RESPOSTAS = {
+window.RESPOSTAS = Object.assign(window.RESPOSTAS || {}, {
   /* ---- Módulo 1 ---- */
   "c1-2::0": [{ rot: "v em CGS", v: 2000, u: "cm/s" }],
   "c1-2::1": [{ rot: "a) 50 km/h", v: 13.9, u: "m/s" }, { rot: "b) 980 cm/s²", v: 9.80, u: "m/s²" }],
@@ -109,4 +109,4 @@ window.RESPOSTAS = {
   "c7-5::0": [{ rot: "I₁/I₂", v: 3.2, u: "" }],
   "c7-5::1": [{ rot: "a) ω", v: 0.32, u: "rot/s" }, { rot: "b) ω", v: 0.20, u: "rot/s" }],
   "c7-5::2": [{ rot: "ω final", v: 10, u: "rad/s" }, { rot: "E perdida", v: 9.0, u: "J" }]
-};
+});

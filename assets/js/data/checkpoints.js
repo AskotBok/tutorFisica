@@ -1,7 +1,7 @@
-/* Checkpoints de leitura — uma pergunta curta por secção (módulos 2, 4 e 5).
+﻿/* Checkpoints de leitura — uma pergunta curta por secção (módulos 2, 4 e 5).
    Chave: "<id do capítulo>::<índice da secção>" (índice começa em 0).
    Item: { q, opts: [...], a: índice correto, fb: explicação mostrada quando acerta } */
-window.CHECKPOINTS = {
+window.CHECKPOINTS = Object.assign(window.CHECKPOINTS || {}, {
   /* ---- Módulo 2 ---- */
   "c2-1::0": {
     q: "Num triângulo retângulo com hipotenusa 10 cm e um ângulo de 30º, quanto mede o cateto oposto a esse ângulo?",
@@ -885,4 +885,4 @@ window.CHECKPOINTS = {
     a: 2,
     fb: "Peso e normal no eixo não produzem momento; o atrito no eixo produz."
   }
-};
+});

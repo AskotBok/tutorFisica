@@ -188,7 +188,7 @@ resolvidos e exercícios criados a partir dos diapositivos.
 
 ## 4. Plano de implementação por iterações
 
-> **Estado:** iterações 1 a 7 e 9 a 16 concluídas (site funcional, validado com `node verificar.mjs` e verificado no browser).
+> **Estado:** iterações 1 a 7 e 9 a 18 concluídas (site funcional, validado com `node verificar.mjs` e verificado no browser).
 > A iteração 8 fica como trabalho futuro.
 
 Cada iteração termina com um site **funcional e verificável** (não há estados intermédios
@@ -373,6 +373,151 @@ separadores e opções; telemóvel sem overflow; sem erros de consola.
 resultado guardado e visível na hub e no índice; repetição limpa as escolhas; telemóvel sem overflow; impressão
 esconde os botões; sem erros de consola.
 
+### Iteração 17 — Segunda disciplina: Álgebra Linear (módulo 1 completo)
+
+1. **Site unificado com seletor de disciplina** na barra lateral (Física / Álgebra Linear), guardado em
+   `localStorage` (`ff-tutor-subject`). O motor é um só: `window.CURSO` (8 módulos de Física) e
+   `window.ALGEBRA.modulos` (Álgebra) são reunidos numa lista única com a disciplina marcada em cada capítulo.
+2. **Rotas inalteradas** (`#/capitulo/a1-2`, `#/formulario`, `#/revisao`, `#/treino`, `#/diagnostico`). Abrir um
+   capítulo da outra disciplina muda-a automaticamente; a pesquisa indexa as duas e o clique muda de disciplina.
+3. **Módulo 1 — Matrizes completo:** 5 capítulos (tipos e notação, operações, transposta/traço/ortogonais,
+   invertíveis, escada e característica), 12 secções com checkpoint, 18 resultados com condições de aplicação,
+   7 exemplos resolvidos e 14 exercícios do TP com resolução (fontes `TALGA TP cap. 1, ex. N`).
+4. **Notação de matrizes sem MathJax:** `assets/js/matrizes.js` com `MAT`/`MATV` (matrizes, colunas e matriz
+   ampliada com barra), alinhadas por CSS grid e com parênteses retos desenhados por pseudo-elementos.
+5. **Peças adaptadas:** o texto da página de capítulo muda de “Problemas/Formulário” para
+   “Exercícios/Resultados”; a verificação numérica só aparece onde o resultado é um número (traço, característica);
+   o treino ganha dois separadores próprios — **próximo passo** (operação elementar) e **verdadeiro/falso** — e o
+   diagnóstico ganha um conjunto de perguntas para o módulo 1.
+6. **Módulos 2 a 6 em preparação** (determinantes, sistemas, espaços vetoriais, valores próprios e geometria
+   analítica): aparecem no índice como cartões “em preparação”, sem capítulos nem progresso fictício.
+7. Os ficheiros auxiliares passaram a **juntar-se** (`Object.assign`) em vez de se substituírem, para que a ordem
+   de carregamento não possa apagar dados de uma das disciplinas; `verificar.mjs` valida as duas.
+
+**Aceitação:** seletor a funcionar e persistente; 5 capítulos de álgebra com matrizes legíveis (claro e escuro),
+checkpoints e verificação numérica a responder; paginação e setas do teclado sem atravessar disciplinas; treino e
+diagnóstico de álgebra corretos; impressão e telemóvel sem regressões; as 6 vistas de Física continuam sem erros de
+consola; `node verificar.mjs` sem problemas (155 secções, 162 fórmulas, 127 exercícios).
+
+### Iteração 18 — Álgebra: módulos 2 e 3 (determinantes e sistemas)
+
+1. **Módulo 2 — Determinantes** (4 capítulos, 9 secções): definição e cálculo (Leibniz, Sarrus, Laplace, interpretação
+   geométrica), propriedades (produto, transposta, escalar, operações elementares), matriz adjunta e inversa por
+   `adj(A)/|A|`, e determinantes com parâmetros (fatorização e conjunto de exclusão). 13 resultados e 13 exercícios.
+2. **Módulo 3 — Sistemas** (4 capítulos, 8 secções): forma matricial e Rouché-Capelli, Gauss e Gauss-Jordan,
+   discussão com parâmetros e regra de Cramer com sistemas homogéneos. 9 resultados e 12 exercícios, incluindo
+   interpolação de uma parábola e a relação entre inversa e SPD.
+3. **Novo helper `SYS`** em `assets/js/matrizes.js`: sistemas de equações alinhados por colunas com chaveta, para não
+   escrever tabelas HTML em cada exercício.
+4. **Conteúdo verificado contra as resoluções do TP** (contas refeitas e comparadas: ex. 1, 2, 4, 5, 9, 11, 12, 13, 14,
+   18, 19, 21, 23, 30, 31 do cap. 2 e ex. 1, 2, 4, 5, 6, 7, 10, 14, 16, 19 do cap. 3).
+5. **Peças auxiliares acrescentadas**: 22 condições de aplicação, 17 checkpoints, 25 etiquetas, respostas numéricas
+   onde o resultado é um número (|B| = 24, |A| = −60, CS = (1, 2, 3)…), 5 passos + 5 V/F de treino e 10 perguntas de
+   diagnóstico (5 por módulo).
+6. `verificar.mjs` passou a contar também os diagnósticos de álgebra (estava a iterar só o curso de Física).
+
+**Aceitação:** 3 módulos e 13 capítulos de álgebra no índice, com 39 exercícios; matrizes e sistemas legíveis em claro
+e escuro; verificação numérica correta; treino com 10 passos e 11 V/F; diagnóstico por módulo (5 perguntas);
+sem overflow a 390 px; Física sem regressões; `node verificar.mjs` sem problemas (172 secções, 185 fórmulas,
+152 exercícios, 57 perguntas de diagnóstico).
+
+### Iteração 19 — Álgebra: módulos 4, 5 e 6 (fecha o programa)
+
+1. **Módulo 4 — Espaços Vetoriais** (4 capítulos, 8 secções): subespaços (critério e contraexemplos), combinações
+   lineares e conjuntos geradores, independência linear e base/dimensão/coordenadas. 10 resultados e 11 exercícios.
+2. **Módulo 5 — Valores e Vetores Próprios** (4 capítulos, 8 secções): definição e cálculo (`Π_A(λ) = |A − λI|`,
+   traço e determinante como atalhos), espaços próprios e multiplicidades, diagonalização e propriedades do espetro
+   (potências, inversa, transposta, matrizes idempotentes). 12 resultados e 10 exercícios.
+3. **Módulo 6 — Geometria Analítica** (5 capítulos, 10 secções): produto interno, produto externo, retas e planos,
+   distâncias e ângulos (com a convenção do **seno** para reta–plano) e cónicas/quádricas. 20 resultados e 12
+   exercícios.
+4. **Revisão de duplicações exemplo ↔ exercício** em todos os capítulos de álgebra: um exercício resolvido
+   exatamente igual ao exemplo do próprio capítulo entrava já com resposta à vista. Corrigidos 8 casos
+   (a2-1, a2-4, a4-2, a4-4, a5-1, a6-1, a6-2, a6-4) trocando o item por outro do TP ou mudando o exemplo; o capítulo
+   a6-2 ganhou um exercício de área com produto externo (passava a ter só um).
+5. **Peças auxiliares acrescentadas**: 42 condições de aplicação, 26 checkpoints, 32 etiquetas, respostas numéricas
+   verificáveis, 5 passos novos de treino (15 no total) e 7 itens de verdadeiro/falso (18 no total), além de 15
+   perguntas de diagnóstico (5 por módulo, 72 no total).
+6. **`aPreparar` ficou vazio** e os `<script>` dos módulos 4–6 entraram em `index.html`; os cartões “em preparação”
+   desaparecem do índice.
+
+**Aceitação:** 6 módulos e 26 capítulos de álgebra (60 no site), 71 exercícios de álgebra (184 no total); cada módulo
+com 5 perguntas de diagnóstico; treino com 15 passos e 18 V/F; sem overflow a 390 px; Física sem regressões;
+`node verificar.mjs` sem problemas (198 secções, 227 fórmulas, 184 exercícios, 72 perguntas de diagnóstico).
+
+### Iteração 20 — Revisão pedagógica da Álgebra (P0: dicas em três níveis)
+
+A Álgebra foi adaptada do modelo de Física e herdou dois defeitos de adaptação: as dicas automáticas falavam de
+«unidades SI» e a Dica 2 despejava as expressões do capítulo — em Física isso ajuda (o problema é modelar), em
+Álgebra não (o problema é reconhecer o procedimento e executá-lo sem erros de sinal).
+
+1. **Dicas em três níveis, específicas da Álgebra**: *Dica 1 — o que reconhecer* (que tipo de pedido e o que decide a
+   resposta), *Dica 2 — como montar* (matriz/sistema/equação a escrever) e *Dica 3 — onde se erra* (a armadilha do
+   procedimento). Novo ficheiro `assets/js/data/algebra-dicas.js` com **um guia por capítulo** (26) e **exceções por
+   exercício** onde o procedimento geral não se aplica (verdadeiro/falso, provas, casos especiais): 45 entradas.
+2. **Motor com número de dicas variável** (`hintBlocks` passou a devolver uma lista): Física continua com 2 níveis e
+   o mesmo texto; Álgebra mostra 3 botões. A ordem de Física está intacta.
+3. **Texto de abertura dos exercícios** de Álgebra passou a explicar os três níveis em vez de «que resultados usar /
+   que passos dar».
+4. **«Onde bloqueaste?» por disciplina**: em Álgebra as opções passam a ser *não sabia que método usar · pôr o
+   problema em matrizes · contas (sinais e aritmética) · concluir ou justificar* — antes dizia «montar as equações /
+   diagrama» e «interpretar o resultado / unidades».
+5. **`verificar.mjs`** exige os três níveis em todos os capítulos de álgebra e valida as chaves por exercício
+   (capítulo existente, índice dentro do intervalo).
+
+**Aceitação:** 26 de 26 capítulos de álgebra com guia completo (45 entradas, 19 por exercício); nenhum exercício de
+álgebra mostra «unidades SI»; Física com 2 dicas e comportamento inalterado; sem erros de consola; sem overflow a
+390 px com 3 botões; `node verificar.mjs` sem problemas.
+
+### Iteração 21 — Revisão pedagógica da Álgebra (P1: confirmação e justificação)
+
+Em Álgebra a resposta é muitas vezes um conjunto, uma base ou um espaço — a caixa numérica de Física («tolerância
+≈ 2 %») não serve para 44 dos 71 exercícios, e a UC pede justificação («mostre que», «indique justificando»), que
+o tutor não treinava.
+
+1. **«Confirma tu mesmo»** — lista de verificação estrutural sempre visível em **todos os 71 exercícios** de álgebra,
+   em `assets/js/data/algebra-confirma.js`: invariantes do espetro (`Σλ = tr(A)`, `Πλ = |A|`), contagem de vetores e
+   pertença para bases, substituição nas equações originais para sistemas, `A·A⁻¹ = I` para inversas, norma e sinal
+   para distâncias. Um valor por defeito por capítulo (26) e exceções com os números concretos do exercício (10).
+2. **«Como se justifica»** — esqueleto de demonstração em **17 exercícios** de prova e verdadeiro/falso, mostrado
+   pelo botão **Justificar** antes da resolução: 3–4 passos (o que é preciso dizer) e uma **armadilha** com as
+   justificações inválidas típicas («provei com um exemplo», «vê-se que é perpendicular», «trocado o sinal do termo
+   e₂»).
+3. **A caixa numérica passa a chamar-se «Verifica os valores numéricos»** em Álgebra (era «Verifica a tua resposta»,
+   com a mesma tolerância), para não sugerir que a resposta é sempre um número.
+4. **Página inicial de Álgebra** passa a explicar o novo ciclo: três dicas → «Confirma tu mesmo» → dizer como correu.
+5. **`verificar.mjs`** exige lista de verificação em todos os exercícios de álgebra (mínimo 2 pontos) e valida cada
+   esqueleto (3 passos + armadilha, índice dentro do intervalo).
+
+**Aceitação:** 71 de 71 exercícios com «Confirma tu mesmo» e 17 com esqueleto de justificação; sem erros de consola;
+4 botões por exercício sem overflow a 390 px; Física com o comportamento anterior (2 dicas, caixa numérica com o
+nome antigo, sem caixa de confirmação); `node verificar.mjs` sem problemas.
+
+### Iteração 22 — Revisão pedagógica da Álgebra (P2: treino, competências e figuras)
+
+Fecha o plano pedagógico da segunda disciplina com o que faltava do lado do <em>treino</em> e do <em>feedback</em>.
+
+1. **Fluência** (`#/treino/fluencia`): cinco geradores de micro-exercícios que produzem itens novos a cada tentativa —
+   determinante 3×3, propriedades do determinante, próxima operação de Gauss, produto externo e produto interno.
+   Sessões de 6 perguntas com correção imediata, explicação do erro e pontuação; os distratores são os erros reais
+   (sinal do termo <i>e₂</i>, expoente de <i>k</i>, simétrico do determinante). Em `assets/js/data/algebra-drills.js`.
+2. **Escalonamento guiado** (`#/treino/gauss`): quatro matrizes com a sequência correta de operações elementares
+   registada como dados (`algebra-gauss.js`); o aluno escolhe a operação, a matriz avança e no fim lê-se a
+   característica. As matrizes intermédias são calculadas, nunca escritas à mão, e o `verificar.mjs` confirma que
+   todos os percursos terminam mesmo em forma de escada.
+3. **Competências** (`#/competencias`): mapa de domínio por etiqueta (espetro, base, Gauss, produto externo…) em vez
+   de só por capítulo, com as competências por praticar num painel recolhido.
+4. **Perfil de erros** na página inicial: agrega o «onde bloqueaste?» de cada avaliação e sugere o próximo passo
+   (por exemplo, «contas e sinais → treino de Fluência»).
+5. **Três figuras de Álgebra** em `figures.js`: vetores próprios (direção preservada, λ = 2 e λ = ½, e um vetor que
+   não é próprio), reta e plano (normal vs diretor e o ângulo α que explica o seno) e as quatro cónicas canónicas.
+6. **Contagens novas no `verificar.mjs`**: geradores de fluência (amostragem de 25 itens cada, com opções distintas e
+   resposta única) e percursos de escalonamento (forma de escada, passos válidos, distratores que não são passos).
+
+**Aceitação:** 5 de 5 geradores válidos em 125 amostras; 4 de 4 percursos terminam em escada; 23 figuras no site;
+competências e perfil de erros a funcionar com e sem progresso; Física inalterada (treino de DCL e de gráficos);
+sem erros de consola; sem overflow a 390 px.
+
 ### Iteração 8 (futuro, opcional)
 
 - Modo “treino”: 10 exercícios aleatórios do módulo, com correção automática de resultados
@@ -396,21 +541,23 @@ esconde os botões; sem erros de consola.
 
 ## 6. Critérios de aceitação finais (definição de “pronto”)
 
-- [x] Índice com 8 módulos / 34 capítulos, navegável e pesquisável.
+- [x] Índice com 14 módulos / 60 capítulos (8 + 34 de Física, 6 + 26 de Álgebra), navegável e pesquisável.
 - [x] Cada capítulo: explicação → fórmulas → exemplos resolvidos → exercícios com dicas progressivas e resolução oculta.
-- [x] Verificação numérica da resposta em 93 dos 113 problemas (os restantes são qualitativos).
+- [x] Verificação numérica da resposta em 120 dos 184 exercícios (os restantes são qualitativos).
 - [x] Autoavaliação *acertei / quase / errei* (com fase de bloqueio) e progresso contado em acertos.
 - [x] Revisão espaçada com fila “hoje” e intervalos 1 / 3 / 3-7-21-60 dias.
-- [x] Condições de aplicação (quando usar / quando não usar) nas 144 fórmulas.
-- [x] Checkpoints de leitura com feedback imediato em todas as 143 secções.
-- [x] Etiquetas de situação nos 113 exercícios, pesquisáveis por situação.
+- [x] Condições de aplicação (quando usar / quando não usar) nas 227 fórmulas.
+- [x] Checkpoints de leitura com feedback imediato em todas as 198 secções.
+- [x] Etiquetas de situação nos 184 exercícios, pesquisáveis por situação.
 - [x] Treino de diagramas de corpo livre com feedback progressivo (8 cenários).
 - [x] Treino de leitura de gráficos com feedback imediato (8 itens).
-- [x] Diagnóstico por módulo com relatório final e resultado guardado (42 perguntas em 8 módulos).
-- [x] Página de Formulário global com filtro (144 fórmulas).
+- [x] Diagnóstico por módulo com relatório final e resultado guardado (72 perguntas em 14 módulos).
+- [x] Segunda disciplina (Álgebra Linear) no mesmo site, com seletor e os 6 módulos do programa completos
+      (26 capítulos, 71 exercícios).
+- [x] Página de Formulário global com filtro (227 fórmulas: 144 de Física + 83 de Álgebra).
 - [x] Progresso por exercício persistido e barra de progresso por módulo (+ botão de reinício).
 - [x] Tema claro/escuro, layout responsivo, impressão legível.
-- [x] 20 figuras (diagramas de forças, gráficos e esquemas) geradas por código em SVG, integradas nos capítulos.
+- [x] 23 figuras (diagramas de forças, gráficos, esquemas e as três de Álgebra) geradas por código em SVG, integradas nos capítulos.
 - [x] 113 problemas das fichas F1–F6 com resolução desenvolvida.
 - [x] Abre por duplo clique, sem servidor, sem erros na consola.
 - [x] `node verificar.mjs` sem problemas estruturais (HTML balanceado, ids únicos, 4 partes por capítulo).

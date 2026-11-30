@@ -42,6 +42,11 @@
 <div class="layout">
   <aside id="sidebar" class="sidebar" aria-label="Índice do curso">
     <div class="sidebar-head">
+      <div class="subj-switch" role="group" aria-label="Disciplina">
+        <button type="button" data-subj="fisica" aria-pressed="true">Física</button>
+        <button type="button" data-subj="algebra" aria-pressed="false">Álgebra Linear</button>
+      </div>
+      <p id="sidebar-subject" class="sidebar-subject">Fundamentos de Física</p>
       <p class="sidebar-title">Progresso global</p>
       <div class="global-progress">
         <div class="bar"><span id="global-bar"></span></div>
@@ -61,7 +66,7 @@
 </div>
 
 <footer class="site-footer">
-  <p style="margin:0 0 6px">
+  <p id="foot-nota" style="margin:0 0 6px">
     Conteúdo baseado nas fichas e diapositivos de <strong>Fundamentos de Física</strong> (Departamento de Física, Universidade do Minho).
   </p>
   <p style="margin:0">
@@ -71,6 +76,7 @@
 
 <!-- ============ Figuras (desenhadas por código) ============ -->
 <script src="assets/js/figures.js"></script>
+<script src="assets/js/matrizes.js"></script>
 
 <!-- ============ Conteúdo do curso (um ficheiro por módulo) ============ -->
 <script src="assets/js/data/modulo0-introducao.js"></script>
@@ -88,6 +94,24 @@
 <script src="assets/js/data/treino.js"></script>
 <script src="assets/js/data/graficos.js"></script>
 <script src="assets/js/data/diagnostico.js"></script>
+
+<!-- Álgebra Linear -->
+<script src="assets/js/data/algebra-modulo1.js"></script>
+<script src="assets/js/data/algebra-modulo2.js"></script>
+<script src="assets/js/data/algebra-modulo3.js"></script>
+<script src="assets/js/data/algebra-modulo4.js"></script>
+<script src="assets/js/data/algebra-modulo5.js"></script>
+<script src="assets/js/data/algebra-modulo6.js"></script>
+<script src="assets/js/data/algebra-dicas.js"></script>
+<script src="assets/js/data/algebra-confirma.js"></script>
+<script src="assets/js/data/algebra-drills.js"></script>
+<script src="assets/js/data/algebra-gauss.js"></script>
+<script src="assets/js/data/algebra-condicoes.js"></script>
+<script src="assets/js/data/algebra-checkpoints.js"></script>
+<script src="assets/js/data/algebra-tags.js"></script>
+<script src="assets/js/data/algebra-respostas.js"></script>
+<script src="assets/js/data/algebra-treino.js"></script>
+<script src="assets/js/data/algebra-diagnostico.js"></script>
 
 <!-- ============ Motor da aplicação ============ -->
 <script src="assets/js/app.js"></script>

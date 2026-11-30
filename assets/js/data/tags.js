@@ -1,8 +1,8 @@
-/* Tags de situação — pesquisáveis e mostradas como etiquetas em cada problema.
+﻿/* Tags de situação — pesquisáveis e mostradas como etiquetas em cada problema.
    Chave: "<id do capítulo>::<índice do exercício>".
    Vocabulário curto e reutilizado: sistema (2 corpos, roldana, plano inclinado…),
    princípio (Newton, energia, impulso…) e conceito (atrito, centrípeta, torque…). */
-window.TAGS = {
+window.TAGS = Object.assign(window.TAGS || {}, {
   /* Módulo 0 */
   "c0-1::0": ["método científico", "modelo", "lei"],
   "c0-1::1": ["método científico", "modelo", "partícula"],
@@ -131,4 +131,4 @@ window.TAGS = {
   "c7-5::0": ["momento angular", "conservação", "rotação"],
   "c7-5::1": ["momento angular", "conservação", "disco"],
   "c7-5::2": ["momento angular", "conservação", "colisão", "energia"]
-};
+});
